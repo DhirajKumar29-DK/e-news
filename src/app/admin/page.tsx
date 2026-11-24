@@ -9,12 +9,11 @@ function AdminRootInner() {
   const { isAuthenticated, isLoading } = useAdminAuth();
 
   useEffect(() => {
-    if (!isLoading) {
-      if (isAuthenticated) {
-        router.push('/admin/dashboard');
-      } else {
-        router.push('/admin/login');
-      }
+    const hasToken = typeof window !== 'undefined' ? localStorage.getItem('admin_token') : null;
+    if (isAuthenticated || hasToken) {
+      router.replace('/admin/dashboard');
+    } else if (!isLoading) {
+      router.replace('/admin/login');
     }
   }, [isAuthenticated, isLoading, router]);
 
@@ -29,9 +28,5 @@ function AdminRootInner() {
 }
 
 export default function AdminRootPage() {
-  return (
-    <AdminAuthProvider>
-      <AdminRootInner />
-    </AdminAuthProvider>
-  );
+  return <AdminRootInner />;
 }

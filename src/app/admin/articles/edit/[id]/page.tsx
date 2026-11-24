@@ -1216,9 +1216,5 @@ function EditArticleContent() {
 }
 
 export default function EditArticlePage() {
-  return (
-    <AdminAuthProvider>
-      <EditArticleContent />
-    </AdminAuthProvider>
-  );
+  return <EditArticleContent />;
 }

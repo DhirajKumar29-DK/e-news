@@ -17,10 +17,11 @@ function AdminLoginForm() {
 
   // If already authenticated, redirect to dashboard
   React.useEffect(() => {
-    if (isAuthenticated) {
-      router.push('/admin/dashboard');
+    const existingToken = typeof window !== 'undefined' ? localStorage.getItem('admin_token') : null;
+    if (isAuthenticated || existingToken) {
+      window.location.href = '/admin/dashboard';
     }
-  }, [isAuthenticated, router]);
+  }, [isAuthenticated]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,7 +35,7 @@ function AdminLoginForm() {
     setIsSubmitting(true);
     try {
       await login({ email, password });
-      router.push('/admin/dashboard');
+      window.location.href = '/admin/dashboard';
     } catch (err: any) {
       setErrorMsg(err.message || 'Invalid credentials or Express backend connection error');
     } finally {
@@ -153,9 +154,5 @@ function AdminLoginForm() {
 }
 
 export default function AdminLoginPage() {
-  return (
-    <AdminAuthProvider>
-      <AdminLoginForm />
-    </AdminAuthProvider>
-  );
+  return <AdminLoginForm />;
 }

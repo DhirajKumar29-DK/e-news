@@ -4831,9 +4831,5 @@ function FullStudioInner() {
 }
 
 export default function BroadsheetStudioPage() {
-  return (
-    <AdminAuthProvider>
-      <FullStudioInner />
-    </AdminAuthProvider>
-  );
+  return <FullStudioInner />;
 }

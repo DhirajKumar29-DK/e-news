@@ -1069,9 +1069,5 @@ function CreateArticleContent() {
 }
 
 export default function CreateArticlePage() {
-  return (
-    <AdminAuthProvider>
-      <CreateArticleContent />
-    </AdminAuthProvider>
-  );
+  return <CreateArticleContent />;
 }

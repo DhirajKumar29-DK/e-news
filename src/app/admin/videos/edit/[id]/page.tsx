@@ -763,9 +763,5 @@ function AdminVideoEditContent() {
 }
 
 export default function AdminVideoEditPage() {
-  return (
-    <AdminAuthProvider>
-      <AdminVideoEditContent />
-    </AdminAuthProvider>
-  );
+  return <AdminVideoEditContent />;
 }

@@ -715,9 +715,5 @@ function AdminVideoCreateContent() {
 }
 
 export default function AdminVideoCreatePage() {
-  return (
-    <AdminAuthProvider>
-      <AdminVideoCreateContent />
-    </AdminAuthProvider>
-  );
+  return <AdminVideoCreateContent />;
 }

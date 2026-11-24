@@ -20,16 +20,32 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const router = useRouter();
   const pathname = usePathname();
 
-  const [user, setUser] = useState<AdminUser | null>(null);
-  const [token, setToken] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [user, setUser] = useState<AdminUser | null>(() => {
+    if (typeof window !== 'undefined') {
+      return authService.getCurrentUser();
+    }
+    return null;
+  });
+  const [token, setToken] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('admin_token');
+    }
+    return null;
+  });
+  const [isLoading, setIsLoading] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('admin_token');
+      return !stored;
+    }
+    return true;
+  });
 
   useEffect(() => {
     // Restore session from localStorage on load
     const storedToken = localStorage.getItem('admin_token');
     const storedUser = authService.getCurrentUser();
 
-    if (storedToken && storedUser) {
+    if (storedToken) {
       if (storedToken === 'demo-jwt-token-xyz-123456') {
         authService.login({ email: 'admin@news.com', password: 'admin123' })
           .then((res) => {
@@ -42,7 +58,7 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           .catch(() => {});
       }
       setToken(storedToken);
-      setUser(storedUser);
+      if (storedUser) setUser(storedUser);
     }
     setIsLoading(false);
   }, []);
@@ -51,9 +67,10 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (!isLoading) {
       const isAdminRoute = pathname.startsWith('/admin');
       const isLoginPage = pathname === '/admin/login';
+      const currentToken = token || (typeof window !== 'undefined' ? localStorage.getItem('admin_token') : null);
 
-      if (isAdminRoute && !isLoginPage && !token) {
-        router.push('/admin/login');
+      if (isAdminRoute && !isLoginPage && !currentToken) {
+        router.replace('/admin/login');
       }
     }
   }, [pathname, token, isLoading, router]);
@@ -91,7 +108,11 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     authService.logout();
     setToken(null);
     setUser(null);
-    router.push('/admin/login');
+    if (typeof window !== 'undefined') {
+      window.location.href = '/admin/login';
+    } else {
+      router.push('/admin/login');
+    }
   };
 
   return (

@@ -1278,9 +1278,5 @@ function AdminReviewQueueContent() {
 }
 
 export default function AdminReviewQueuePage() {
-  return (
-    <AdminAuthProvider>
-      <AdminReviewQueueContent />
-    </AdminAuthProvider>
-  );
+  return <AdminReviewQueueContent />;
 }

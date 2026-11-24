@@ -920,9 +920,5 @@ function AutomationDashboardContent() {
 }
 
 export default function AutomationDashboardPage() {
-  return (
-    <AdminAuthProvider>
-      <AutomationDashboardContent />
-    </AdminAuthProvider>
-  );
+  return <AutomationDashboardContent />;
 }

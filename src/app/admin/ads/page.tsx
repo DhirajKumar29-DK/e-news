@@ -3426,10 +3426,8 @@ function AdStudioContent() {
 
 export default function AdminAdsPage() {
   return (
-    <AdminAuthProvider>
-      <Suspense fallback={<div className="min-h-screen bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-500">Loading Ad Studio...</div>}>
-        <AdStudioContent />
-      </Suspense>
-    </AdminAuthProvider>
+    <Suspense fallback={<div className="min-h-screen bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-500">Loading Ad Studio...</div>}>
+      <AdStudioContent />
+    </Suspense>
   );
 }

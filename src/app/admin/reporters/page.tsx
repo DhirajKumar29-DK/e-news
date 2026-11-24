@@ -1160,10 +1160,6 @@ function AdminReportersContent() {
 }
 
 export default function AdminReportersPage() {
-  return (
-    <AdminAuthProvider>
-      <AdminReportersContent />
-    </AdminAuthProvider>
-  );
+  return <AdminReportersContent />;
 }
 

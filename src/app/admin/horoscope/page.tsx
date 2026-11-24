@@ -555,9 +555,5 @@ function HoroscopeStudioContent() {
 }
 
 export default function AdminHoroscopePage() {
-  return (
-    <AdminAuthProvider>
-      <HoroscopeStudioContent />
-    </AdminAuthProvider>
-  );
+  return <HoroscopeStudioContent />;
 }

@@ -555,9 +555,5 @@ function AdminArticlesListContent() {
 }
 
 export default function AdminArticlesListPage() {
-  return (
-    <AdminAuthProvider>
-      <AdminArticlesListContent />
-    </AdminAuthProvider>
-  );
+  return <AdminArticlesListContent />;
 }

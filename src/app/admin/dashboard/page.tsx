@@ -712,9 +712,5 @@ function FullCleanDashboardInner() {
 }
 
 export default function FullAdminDashboard() {
-  return (
-    <AdminAuthProvider>
-      <FullCleanDashboardInner />
-    </AdminAuthProvider>
-  );
+  return <FullCleanDashboardInner />;
 }

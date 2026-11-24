@@ -613,9 +613,5 @@ function AdminVideosListContent() {
 }
 
 export default function AdminVideosPage() {
-  return (
-    <AdminAuthProvider>
-      <AdminVideosListContent />
-    </AdminAuthProvider>
-  );
+  return <AdminVideosListContent />;
 }
