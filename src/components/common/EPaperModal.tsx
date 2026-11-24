@@ -512,7 +512,7 @@ function computeSlotSections(rawS: any) {
     };
   }
 
-  const singleColW = Math.max(60, Math.floor((cardContentW - (colGap * (colsCount - 1))) / colsCount));
+  const singleColW = Math.max(35, Math.floor((cardContentW - (colGap * (colsCount - 1))) / colsCount));
   const colStep = singleColW + colGap;
   const spanCols = Math.min(colsCount - 1, Math.max(1, Math.round((imgW + (colGap * 0.5)) / colStep)));
   const maxStartCol = Math.max(0, colsCount - spanCols);

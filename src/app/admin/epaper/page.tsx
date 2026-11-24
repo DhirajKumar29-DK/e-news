@@ -61,7 +61,7 @@ export interface EPaperSlotData {
   subHeadlineColor?: string;
   summaryFontSize?: number;
   summaryColor?: string;
-  columnsCount?: number;   // Newspaper columns: 1, 2, 3 or 4
+  columnsCount?: number;   // Newspaper columns: 1 to 8
   columnGap?: number;      // Spacing between columns in px (default 14)
   showColumnDivider?: boolean; // Vertical separator line between columns
   imageWrapMode?: 'auto' | 'top-span'; // Smart wrap inside column or span on top of columns
@@ -510,7 +510,7 @@ function computeSlotSections(s: EPaperSlotData) {
     };
   }
 
-  const singleColW = Math.max(60, Math.floor((cardContentW - (colGap * (colsCount - 1))) / colsCount));
+  const singleColW = Math.max(35, Math.floor((cardContentW - (colGap * (colsCount - 1))) / colsCount));
   const colStep = singleColW + colGap;
   const spanCols = Math.min(colsCount - 1, Math.max(1, Math.round((imgW + (colGap * 0.5)) / colStep)));
   const maxStartCol = Math.max(0, colsCount - spanCols);
@@ -1462,7 +1462,7 @@ function FullStudioInner() {
               const cardContentW = Math.max(100, s.width - 24);
               const colsCount = s.columnsCount || 1;
               const colGap = s.columnGap || 14;
-              const singleColW = Math.max(60, Math.floor((cardContentW - (colGap * (colsCount - 1))) / colsCount));
+              const singleColW = Math.max(35, Math.floor((cardContentW - (colGap * (colsCount - 1))) / colsCount));
               const colStep = singleColW + colGap;
               const imgW = s.imageWidth || 180;
               const spanCols = Math.min(colsCount - 1, Math.max(1, Math.round((imgW + (colGap * 0.5)) / colStep)));
@@ -4353,33 +4353,34 @@ function FullStudioInner() {
                 </span>
               </div>
 
-              {/* 1. Columns Count Selector (1, 2, 3, 4) */}
+              {/* 1. Columns Count Selector (Dropdown / DDL: 1 to 8) */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[10px] font-bold text-slate-600">
                   <span>Columns Count (स्तंभों की संख्या):</span>
-                  <span className="text-slate-800 font-mono font-bold">{formColumnsCount} Column{formColumnsCount > 1 ? 's' : ''}</span>
+                  <span className="text-slate-800 font-mono font-bold">{formColumnsCount} {formColumnsCount === 1 ? 'Column' : 'Columns'}</span>
                 </div>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {[1, 2, 3, 4].map((num) => {
-                    const isSelected = formColumnsCount === num;
-                    return (
-                      <button
-                        key={num}
-                        type="button"
-                        onClick={() => {
-                          setFormColumnsCount(num);
-                          handleUpdateSlotField('columnsCount', num);
-                        }}
-                        className={`py-1.5 px-2 rounded-lg text-xs font-bold font-mono transition-all flex items-center justify-center space-x-1 cursor-pointer border ${isSelected
-                          ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white border-red-500 shadow-sm'
-                          : 'bg-white text-slate-600 border-slate-200 hover:text-slate-900 hover:bg-slate-100 shadow-xs'
-                          }`}
-                      >
-                        <span>{num}</span>
-                        <span className="text-[10px]">{num === 1 ? 'Col' : 'Cols'}</span>
-                      </button>
-                    );
-                  })}
+                <div className="relative">
+                  <select
+                    value={formColumnsCount}
+                    onChange={(e) => {
+                      const num = Math.max(1, Math.min(8, Number(e.target.value)));
+                      setFormColumnsCount(num);
+                      handleUpdateSlotField('columnsCount', num);
+                    }}
+                    className="w-full bg-white border border-slate-300 hover:border-slate-400 text-slate-800 font-sans font-bold text-xs py-2 px-3 pr-8 rounded-lg shadow-xs outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 cursor-pointer transition-all appearance-none"
+                  >
+                    <option value={1}>1 Column — Single Full Width (सिंगल कॉलम)</option>
+                    <option value={2}>2 Columns — Standard Editorial (2 कॉलम)</option>
+                    <option value={3}>3 Columns — In-Depth Feature (3 कॉलम)</option>
+                    <option value={4}>4 Columns — Lead Anchor Spread (4 कॉलम)</option>
+                    <option value={5}>5 Columns — Wide Frontpage Spread (5 कॉलम)</option>
+                    <option value={6}>6 Columns — Major Broadsheet Banner (6 कॉलम)</option>
+                    <option value={7}>7 Columns — Grand Investigative Spread (7 कॉलम)</option>
+                    <option value={8}>8 Columns — Full 8-Column Broadsheet (पूरा 8 कॉलम)</option>
+                  </select>
+                  <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                    <ChevronDown className="w-4 h-4" />
+                  </div>
                 </div>
               </div>
 

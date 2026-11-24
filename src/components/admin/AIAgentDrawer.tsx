@@ -236,7 +236,7 @@ export const AIAgentDrawer: React.FC<AIAgentDrawerProps> = ({
 
       // Detect if user asked for full slot width photo / top banner / columns below
       const isTopSpanRequested = /barabar|slot.*width|width.*slot|full.*width|banner|top-span|photo.*upar|upar.*photo|niche.*(?:column|कॉलम)|image.*barabar|photo.*barabar/i.test(textToSend);
-      const colRequestedMatch = textToSend.match(/([1-4])\s*(?:कॉलम|column)/i);
+      const colRequestedMatch = textToSend.match(/([1-8])\s*(?:कॉलम|column)/i);
       const requestedCols = colRequestedMatch ? parseInt(colRequestedMatch[1], 10) : (activeSlot?.columnsCount && activeSlot.columnsCount > 1 ? activeSlot.columnsCount : 2);
 
       // Detect specific scope requested by user to prevent overwriting unrelated slot fields
