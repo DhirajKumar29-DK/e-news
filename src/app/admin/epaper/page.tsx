@@ -4369,14 +4369,14 @@ function FullStudioInner() {
                     }}
                     className="w-full bg-white border border-slate-300 hover:border-slate-400 text-slate-800 font-sans font-bold text-xs py-2 px-3 pr-8 rounded-lg shadow-xs outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 cursor-pointer transition-all appearance-none"
                   >
-                    <option value={1}>1 Column — Single Full Width (सिंगल कॉलम)</option>
-                    <option value={2}>2 Columns — Standard Editorial (2 कॉलम)</option>
-                    <option value={3}>3 Columns — In-Depth Feature (3 कॉलम)</option>
-                    <option value={4}>4 Columns — Lead Anchor Spread (4 कॉलम)</option>
-                    <option value={5}>5 Columns — Wide Frontpage Spread (5 कॉलम)</option>
-                    <option value={6}>6 Columns — Major Broadsheet Banner (6 कॉलम)</option>
-                    <option value={7}>7 Columns — Grand Investigative Spread (7 कॉलम)</option>
-                    <option value={8}>8 Columns — Full 8-Column Broadsheet (पूरा 8 कॉलम)</option>
+                    <option value={1}>1 Column</option>
+                    <option value={2}>2 Columns</option>
+                    <option value={3}>3 Columns</option>
+                    <option value={4}>4 Columns</option>
+                    <option value={5}>5 Columns</option>
+                    <option value={6}>6 Columns</option>
+                    <option value={7}>7 Columns</option>
+                    <option value={8}>8 Columns</option>
                   </select>
                   <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
                     <ChevronDown className="w-4 h-4" />
