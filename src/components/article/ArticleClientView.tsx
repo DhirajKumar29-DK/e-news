@@ -193,9 +193,10 @@ export default function ArticleClientView({ initialArticle }: ArticleClientViewP
       .catch(() => {});
   }, [articleId, initialArticle]);
 
+  const activeArticle = dynamicArticle || initialArticle;
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [likes, setLikes] = useState(() => {
-    if (typeof initialArticle?.likesCount === 'number') return initialArticle.likesCount;
+    if (typeof activeArticle?.likesCount === 'number') return activeArticle.likesCount;
     return 0;
   });
   const [hasLiked, setHasLiked] = useState(false);
@@ -203,26 +204,83 @@ export default function ArticleClientView({ initialArticle }: ArticleClientViewP
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
 
   useEffect(() => {
-    if (typeof dynamicArticle?.likesCount === 'number') {
-      setLikes(dynamicArticle.likesCount);
-    } else if (typeof initialArticle?.likesCount === 'number') {
-      setLikes(initialArticle.likesCount);
+    if (typeof activeArticle?.likesCount === 'number') {
+      setLikes(activeArticle.likesCount);
     }
-  }, [dynamicArticle, initialArticle]);
+  }, [activeArticle?.likesCount]);
 
-  const handleLike = () => {
+  // Check localStorage if this user already liked this article in this browser
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const likedList: string[] = JSON.parse(localStorage.getItem('vartiq_liked_articles') || '[]');
+      const targetKey = activeArticle?.id || articleId || activeArticle?.slug;
+      if (
+        (activeArticle?.id && likedList.includes(activeArticle.id)) ||
+        (articleId && likedList.includes(articleId)) ||
+        (activeArticle?.slug && likedList.includes(activeArticle.slug))
+      ) {
+        setHasLiked(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, [articleId, activeArticle?.id, activeArticle?.slug]);
+
+  const handleLike = async () => {
+    const targetKey = activeArticle?.id || articleId || activeArticle?.slug;
+    if (!targetKey) return;
+
     if (!hasLiked) {
+      // 1. Optimistic UI update
       setLikes(prev => prev + 1);
       setHasLiked(true);
+
+      // 2. Persist in user's localStorage
+      try {
+        const likedList: string[] = JSON.parse(localStorage.getItem('vartiq_liked_articles') || '[]');
+        if (!likedList.includes(targetKey)) {
+          likedList.push(targetKey);
+          localStorage.setItem('vartiq_liked_articles', JSON.stringify(likedList));
+        }
+      } catch {}
+
+      // 3. Increment permanently in Database via Backend API
+      try {
+        const res = await articleService.toggleLike(targetKey, 'like');
+        if (typeof res?.likesCount === 'number') {
+          setLikes(res.likesCount);
+        }
+      } catch (err) {
+        console.error('Failed to register like on server:', err);
+      }
     } else {
+      // 1. Optimistic UI update
       setLikes(prev => Math.max(0, prev - 1));
       setHasLiked(false);
+
+      // 2. Remove from user's localStorage
+      try {
+        const likedList: string[] = JSON.parse(localStorage.getItem('vartiq_liked_articles') || '[]');
+        const updated = likedList.filter(
+          k => k !== targetKey && k !== activeArticle?.id && k !== articleId && k !== activeArticle?.slug
+        );
+        localStorage.setItem('vartiq_liked_articles', JSON.stringify(updated));
+      } catch {}
+
+      // 3. Decrement in Database via Backend API
+      try {
+        const res = await articleService.toggleLike(targetKey, 'unlike');
+        if (typeof res?.likesCount === 'number') {
+          setLikes(res.likesCount);
+        }
+      } catch (err) {
+        console.error('Failed to register unlike on server:', err);
+      }
     }
   };
 
   const [copiedCitation, setCopiedCitation] = useState(false);
-
-  const activeArticle = dynamicArticle || initialArticle;
   const canonicalUrl = activeArticle ? getArticleCanonicalUrl(activeArticle) : `${SITE_URL}/article/${articleId}`;
 
   const handleCopyCitation = () => {

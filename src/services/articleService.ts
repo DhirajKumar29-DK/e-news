@@ -265,5 +265,17 @@ export const articleService = {
       throw new Error(data.message || 'Image upload failed');
     }
     return data.data.imageUrl;
+  },
+
+  // 10. Toggle Like Article (Atomic Increment/Decrement)
+  async toggleLike(idOrSlug: string, action: 'like' | 'unlike' = 'like'): Promise<{ id: string; likesCount: number }> {
+    const res = await apiRequest<{ success: boolean; data: { id: string; likesCount: number } }>(
+      `/articles/${encodeURIComponent(idOrSlug)}/like`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ action })
+      }
+    );
+    return res.data;
   }
 };
