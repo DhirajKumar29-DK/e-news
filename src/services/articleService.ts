@@ -19,6 +19,7 @@ export interface ArticleData {
   content: string;
   category: string;
   subCategory?: string | null;
+  state?: string | null;
   featuredImage?: string | null;
   imageUrl?: string | null;
   imageCaption?: string | null;
@@ -67,6 +68,7 @@ export interface ArticleData {
 export interface ArticlesQuery {
   category?: string;
   subCategory?: string;
+  state?: string;
   status?: string;
   search?: string;
   isLeadStory?: boolean;
@@ -113,6 +115,28 @@ export interface HomeArticlesResponse {
   categories: Record<string, ArticleData[]>;
 }
 
+export interface StateCatalogItem {
+  slug: string;
+  name: string;
+  hindiName: string;
+  featured: boolean;
+  order: number;
+}
+
+export interface StateFeedSection {
+  state: string;
+  name: string;
+  hindiName: string;
+  order: number;
+  total: number;
+  articles: ArticleData[];
+}
+
+export interface StatesFeedResponse {
+  sections: StateFeedSection[];
+  statesCatalog: StateCatalogItem[];
+}
+
 export type CreateArticleInput = Omit<Partial<ArticleData>, 'bulletPoints' | 'tags'> & {
   bulletPoints?: string[] | string | null;
   tags?: string[] | string | null;
@@ -122,6 +146,9 @@ export type CreateArticleInput = Omit<Partial<ArticleData>, 'bulletPoints' | 'ta
 
 function sanitizeArticlePayload(data: CreateArticleInput): Record<string, any> {
   const payload: Record<string, any> = { ...data };
+  if (typeof payload.state !== 'undefined') {
+    payload.state = payload.state ? String(payload.state).trim() : null;
+  }
   if (typeof payload.metaTitle !== 'undefined') {
     payload.metaTitle = payload.metaTitle ? String(payload.metaTitle).trim() : null;
   }
@@ -152,6 +179,7 @@ export const articleService = {
     const params = new URLSearchParams();
     if (query.category) params.append('category', query.category);
     if (query.subCategory) params.append('subCategory', query.subCategory);
+    if (query.state) params.append('state', query.state);
     if (query.status) params.append('status', query.status);
     if (query.search) params.append('search', query.search);
     if (query.reporterId) params.append('reporterId', query.reporterId);
@@ -173,6 +201,14 @@ export const articleService = {
   async getHomeArticles(): Promise<HomeArticlesResponse> {
     const res = await apiRequest<{ success: boolean; data: HomeArticlesResponse }>(
       '/articles/home'
+    );
+    return res.data;
+  },
+
+  // 2b. Fetch Grouped States News Feed (sections with active state news + full catalog)
+  async getStatesFeed(limitPerState: number = 5): Promise<StatesFeedResponse> {
+    const res = await apiRequest<{ success: boolean; data: StatesFeedResponse }>(
+      `/articles/states-feed?limitPerState=${limitPerState}`
     );
     return res.data;
   },

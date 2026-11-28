@@ -13,6 +13,8 @@ import { useReporterAuth } from '@/context/ReporterAuthContext';
 import { articleService, ArticleData } from '@/services/articleService';
 import { categoryService, CategoryData } from '@/services/categoryService';
 import RichTextEditor from '@/components/admin/RichTextEditor';
+import { normalizeStateSlug } from '@/constants/indianStates';
+import { StateOptionGroups } from '@/components/common/StateOptionGroups';
 
 const FALLBACK_CATEGORIES: { id: string; slug: string; name: string }[] = [
   { id: '1', slug: 'india', name: 'India / National' },
@@ -46,6 +48,7 @@ function EditArticleContent() {
   const [content, setContent] = useState('');
   const [category, setCategory] = useState('india');
   const [subCategory, setSubCategory] = useState('');
+  const [articleState, setArticleState] = useState('');
   const [featuredImage, setFeaturedImage] = useState('');
   const [imageCaption, setImageCaption] = useState('');
   const [bulletPoints, setBulletPoints] = useState<string[]>(['', '', '']);
@@ -87,6 +90,7 @@ function EditArticleContent() {
           setContent(art.content || '');
           setCategory(art.category || 'national');
           setSubCategory(art.subCategory || '');
+          setArticleState(normalizeStateSlug(art.state) || '');
           setFeaturedImage(art.featuredImage || '');
           setImageCaption(art.imageCaption || '');
           setTags(art.tags || '');
@@ -154,6 +158,7 @@ function EditArticleContent() {
         content,
         category,
         subCategory: subCategory.trim() || null,
+        state: articleState || null,
         featuredImage: featuredImage || null,
         imageCaption: imageCaption.trim() || null,
         bulletPoints: activeBullets.length > 0 ? activeBullets : null,
@@ -352,6 +357,20 @@ function EditArticleContent() {
               onChange={e => setSubCategory(e.target.value)}
               className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all disabled:opacity-75"
             />
+          </div>
+
+          <div className="space-y-1.5 col-span-full">
+            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600">
+              State / Region <span className="text-slate-400 font-semibold normal-case">(Optional)</span>
+            </label>
+            <select
+              disabled={isPublished}
+              value={articleState}
+              onChange={e => setArticleState(e.target.value)}
+              className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all disabled:opacity-75"
+            >
+              <StateOptionGroups />
+            </select>
           </div>
         </div>
 

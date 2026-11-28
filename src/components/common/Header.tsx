@@ -47,6 +47,10 @@ function getLiveFormattedDateTime(lang: string = 'en'): string {
 export const Header: React.FC<HeaderProps> = ({ onOpenSearch = () => {}, activeCategory = 'all', onSelectCategory, showInFocus }) => {
   const router = useRouter();
   const handleCategorySelect = (slug: string) => {
+    if (slug === 'states') {
+      router.push('/states');
+      return;
+    }
     if (onSelectCategory) {
       onSelectCategory(slug);
     } else {
@@ -80,6 +84,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSearch = () => {}, activeC
     if (!tabSlug || !currentActive) return false;
     const s = tabSlug.toLowerCase().trim();
     const a = currentActive.toLowerCase().trim();
+    if (s === 'states' && (a === 'states' || pathname?.startsWith('/states'))) return true;
     if (s === a) return true;
     if ((s === 'india' && a === 'national') || (s === 'national' && a === 'india')) return true;
     if ((s === 'world' && a === 'global') || (s === 'global' && a === 'world')) return true;
@@ -122,6 +127,37 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSearch = () => {}, activeC
       window.removeEventListener('storage', syncCategories);
     };
   }, []);
+
+  // Build unified category navigation list and inject STATES right next to INDIA
+  const displayCategories = React.useMemo(() => {
+    const base =
+      navCategories.length > 0
+        ? navCategories
+            .filter((c) => c.slug !== 'all' && c.isActive)
+            .map((c) => ({ id: c.id, name: c.name, slug: c.slug }))
+        : mockCategoryTabs
+            .filter((t: any) => t.slug !== 'all')
+            .map((t: any) => ({
+              id: t.id,
+              name: t.label?.en || t.slug,
+              slug: t.slug
+            }));
+
+    if (base.some((c) => c.slug?.toLowerCase() === 'states')) {
+      return base;
+    }
+
+    const statesTab = { id: 'cat-states', name: 'States', slug: 'states' };
+    const indiaIdx = base.findIndex((c) => {
+      const s = c.slug?.toLowerCase();
+      return s === 'india' || s === 'national';
+    });
+
+    if (indiaIdx !== -1) {
+      return [...base.slice(0, indiaIdx + 1), statesTab, ...base.slice(indiaIdx + 1)];
+    }
+    return [statesTab, ...base];
+  }, [navCategories]);
 
   const currentLangObj = supportedLanguages.find(l => l.code === language) || supportedLanguages[0];
 
@@ -618,14 +654,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSearch = () => {}, activeC
             </button>
 
             {/* Dynamic Category Pills */}
-            {(navCategories.length > 0
-              ? navCategories.filter(c => c.slug !== 'all' && c.isActive)
-              : mockCategoryTabs.filter((t: any) => t.slug !== 'all').map((t: any) => ({
-                  id: t.id,
-                  name: t.label.en,
-                  slug: t.slug
-                }))
-            ).map((tab: any) => {
+            {displayCategories.map((tab: any) => {
               const isActive = isTabActive(tab.slug, activeCategory);
               return (
                 <button
@@ -665,14 +694,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSearch = () => {}, activeC
               </li>
 
               {/* Dynamic Categories: First 11 in Main Strip */}
-              {(navCategories.length > 0
-                ? navCategories.filter(c => c.slug !== 'all' && c.isActive).slice(0, 11)
-                : mockCategoryTabs.filter((t: any) => t.slug !== 'all').slice(0, 11).map((t: any) => ({
-                    id: t.id,
-                    name: t.label.en,
-                    slug: t.slug
-                  }))
-              ).map((tab: any) => {
+              {displayCategories.slice(0, 11).map((tab: any) => {
                 const isActive = isTabActive(tab.slug, activeCategory);
                 return (
                   <li key={tab.id || tab.slug} className="whitespace-nowrap shrink-0">
@@ -698,14 +720,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSearch = () => {}, activeC
                 className="relative group whitespace-nowrap shrink-0"
               >
                 {(() => {
-                  const moreList = (navCategories.length > 0
-                    ? navCategories.filter(c => c.slug !== 'all' && c.isActive).slice(11)
-                    : mockCategoryTabs.filter((t: any) => t.slug !== 'all').slice(11).map((t: any) => ({
-                        id: t.id,
-                        name: t.label.en,
-                        slug: t.slug
-                      }))
-                  );
+                  const moreList = displayCategories.slice(11);
                   const isMoreCategoryActive = moreList.some((c: any) => isTabActive(c.slug, activeCategory));
                   return (
                     <>
@@ -872,14 +887,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSearch = () => {}, activeC
                   </span>
                 </Link>
 
-                {(navCategories.length > 0
-                  ? navCategories.filter(c => c.slug !== 'all' && c.isActive)
-                  : mockCategoryTabs.filter((t: any) => t.slug !== 'all').map((t: any) => ({
-                      id: t.id,
-                      name: t.label.en,
-                      slug: t.slug
-                    }))
-                ).map((cat: any) => {
+                {displayCategories.map((cat: any) => {
                   const isActive = isTabActive(cat.slug, activeCategory);
                   return (
                     <button
