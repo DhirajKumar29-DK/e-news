@@ -20,6 +20,7 @@ import { EPaperHeaderConfig } from '@/types/epaper';
 import { getPageHeaderMetrics } from '@/utils/epaperHeader';
 import BroadsheetHeader from '@/components/common/BroadsheetHeader';
 import BroadsheetFooter from '@/components/common/BroadsheetFooter';
+import BroadsheetPhotoCaption, { BROADSHEET_PHOTO_CAPTION_HEIGHT } from '@/components/common/BroadsheetPhotoCaption';
 
 // Utility to decode HTML entities and format paragraphs properly
 function cleanAndFormatHtml(htmlOrText: string): string {
@@ -68,6 +69,7 @@ export interface EPaperSlot {
   contentText?: string;
   summary?: string;
   imageUrl?: string;
+  photoCaption?: string;
   imageAlign?: string;
   imageAlignment?: string;
   isAd?: boolean;
@@ -226,6 +228,7 @@ function normalizeSlotData(s: any): any {
     summary: decodedSummary,
     contentText: s.contentText ? decodeHtmlEntities(s.contentText) : decodedSummary,
     imageUrl: s.imageUrl || s.content?.imageUrl || '',
+    photoCaption: s.photoCaption || s.content?.photoCaption || '',
     imageAlignment: s.imageAlignment || s.imageAlign || 'Left',
     imageAlign: s.imageAlign || s.imageAlignment || 'Left',
     imageWidth,
@@ -480,9 +483,10 @@ function computeSlotSections(rawS: any) {
   const imgW = s.imageWidth || 180;
   const imgH = s.imageHeight || 140;
   const hasImage = Boolean(s.imageUrl);
+  const hasCaption = hasImage && Boolean((s.photoCaption || '').trim());
   const isFullCardPhoto = imgW >= cardContentW - 30 || s.imageWrapMode === 'top-span';
 
-  const photoTotalH = hasImage ? (imgH + 2) : 0;
+  const photoTotalH = hasImage ? (imgH + 2 + (hasCaption ? BROADSHEET_PHOTO_CAPTION_HEIGHT : 0)) : 0;
   const rawUnderH = fullStoryH - photoTotalH;
   const minRequiredH = lineH * 2; // Need at least 2 full readable lines (~38-44px)
   const underPhotoH = rawUnderH >= minRequiredH ? rawUnderH : 0;
@@ -813,6 +817,11 @@ const BroadsheetCanvasContent: React.FC<BroadsheetCanvasContentProps> = ({
                   onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
                 />
               </div>
+              <BroadsheetPhotoCaption
+                caption={s.photoCaption}
+                width={isTopSpanPhoto ? '100%' : `${currentImgW}px`}
+                marginLeft={isTopSpanPhoto ? '0px' : `${photoPxX}px`}
+              />
             </div>
           );
 
@@ -961,6 +970,11 @@ const BroadsheetCanvasContent: React.FC<BroadsheetCanvasContentProps> = ({
                   onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
                 />
               </div>
+              <BroadsheetPhotoCaption
+                caption={s.photoCaption}
+                width={s.imageWidth && s.imageWidth < comp.photoSectionW ? `${displayImgW}px` : '100%'}
+                marginLeft={s.imageWidth && s.imageWidth < comp.photoSectionW ? `${localPhotoPxX}px` : '0px'}
+              />
             </div>
           );
 
@@ -3616,6 +3630,11 @@ ${rawBody}
                       alt={selectedArticle.headline || 'Article Image'}
                       className="w-full max-h-[420px] object-cover"
                     />
+                    {selectedArticle.photoCaption?.trim() && (
+                      <p className="px-3.5 py-2 bg-slate-100/80 border-t border-slate-200 text-xs font-sans italic text-slate-600 truncate" title={selectedArticle.photoCaption}>
+                        {selectedArticle.photoCaption}
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -3687,6 +3706,11 @@ ${rawBody}
                           alt={selectedArticle.headline || 'Print Clipping'}
                           className="w-full max-h-[380px] object-contain"
                         />
+                        {selectedArticle.photoCaption?.trim() && (
+                          <p className="pt-1.5 pb-0.5 px-1 border-t border-slate-200 mt-1 text-[10px] font-sans italic text-slate-600 truncate" title={selectedArticle.photoCaption}>
+                            {selectedArticle.photoCaption}
+                          </p>
+                        )}
                       </div>
                     )}
 

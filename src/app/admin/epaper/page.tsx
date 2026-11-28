@@ -26,6 +26,7 @@ import { EPaperHeaderConfig } from '@/types/epaper';
 import { getEffectiveHeaderConfig, getPageHeaderMetrics } from '@/utils/epaperHeader';
 import BroadsheetHeader from '@/components/common/BroadsheetHeader';
 import BroadsheetFooter from '@/components/common/BroadsheetFooter';
+import BroadsheetPhotoCaption, { BROADSHEET_PHOTO_CAPTION_HEIGHT } from '@/components/common/BroadsheetPhotoCaption';
 import HeaderSettingsModal from '@/components/admin/HeaderSettingsModal';
 import { ConfirmDeleteModal } from '@/components/admin/ConfirmDeleteModal';
 import { getEditorialStoryImage } from '@/utils/editorialPhotos';
@@ -44,6 +45,7 @@ export interface EPaperSlotData {
   summary: string;
   contentText?: string;
   imageUrl: string;
+  photoCaption?: string;
   imageAlignment?: 'Left' | 'Center Wrap' | 'Center' | 'Right';
   imageAlign?: string;
   imageVertAlign?: 'top' | 'middle' | 'bottom';
@@ -478,9 +480,10 @@ function computeSlotSections(s: EPaperSlotData) {
   const imgW = s.imageWidth || 180;
   const imgH = s.imageHeight || 140;
   const hasImage = Boolean(s.imageUrl);
+  const hasCaption = hasImage && Boolean((s.photoCaption || '').trim());
   const isFullCardPhoto = imgW >= cardContentW - 30 || s.imageWrapMode === 'top-span';
 
-  const photoTotalH = hasImage ? (imgH + 2) : 0;
+  const photoTotalH = hasImage ? (imgH + 2 + (hasCaption ? BROADSHEET_PHOTO_CAPTION_HEIGHT : 0)) : 0;
   const rawUnderH = fullStoryH - photoTotalH;
   const minRequiredH = lineH * 2; // Need at least 2 full readable lines (~38-44px)
   const underPhotoH = rawUnderH >= minRequiredH ? rawUnderH : 0;
@@ -932,6 +935,7 @@ function FullStudioInner() {
                 categoryBadge: s.categoryTag || '',
                 summary: decodeHtmlEntities(s.contentText || s.summary || ''),
                 imageUrl: s.imageUrl || '',
+                photoCaption: s.photoCaption || '',
                 imageAlignment: s.imageAlign === 'RIGHT' ? 'Right' : s.imageAlign === 'CENTER' ? 'Center Wrap' : 'Left',
                 imageWidth: s.imageWidth || 180,
                 imageHeight: s.imageHeight || 140,
@@ -1022,7 +1026,8 @@ function FullStudioInner() {
               subHeadline: cleanSub,
               summary: formatted,
               contentText: formatted,
-              imageUrl: cleanImg
+              imageUrl: cleanImg,
+              photoCaption: s.photoCaption || ''
             };
           })
         }));
@@ -1040,6 +1045,7 @@ function FullStudioInner() {
           setFormW(firstSlot.width || 400);
           setFormH(firstSlot.height || 250);
           setFormImageUrl(firstSlot.imageUrl || '');
+          setFormPhotoCaption(firstSlot.photoCaption || '');
           setFormImageAlign(firstSlot.imageAlignment || 'Center Wrap');
           setFormImageWidth(firstSlot.imageWidth || 180);
           setFormImageHeight(firstSlot.imageHeight || 140);
@@ -1249,6 +1255,7 @@ function FullStudioInner() {
     subHeadline: '',
     summary: '',
     imageUrl: '',
+    photoCaption: '',
     imageAlignment: 'Left'
   };
 
@@ -1262,6 +1269,7 @@ function FullStudioInner() {
   const [formW, setFormW] = useState(activeSlot.width || 400);
   const [formH, setFormH] = useState(activeSlot.height || 250);
   const [formImageUrl, setFormImageUrl] = useState(activeSlot.imageUrl || '');
+  const [formPhotoCaption, setFormPhotoCaption] = useState(activeSlot.photoCaption || '');
   const [formImageAlign, setFormImageAlign] = useState<'Left' | 'Center Wrap' | 'Center' | 'Right'>(activeSlot.imageAlignment || 'Left');
   const [formImageWidth, setFormImageWidth] = useState(activeSlot.imageWidth || 180);
   const [formImageHeight, setFormImageHeight] = useState(activeSlot.imageHeight || 140);
@@ -1296,6 +1304,7 @@ function FullStudioInner() {
       setFormW(activeSlot.width || 400);
       setFormH(activeSlot.height || 250);
       setFormImageUrl(activeSlot.imageUrl || '');
+      setFormPhotoCaption(activeSlot.photoCaption || '');
       setFormImageAlign(activeSlot.imageAlignment || 'Left');
       setFormImageVertAlign(activeSlot.imageVertAlign || 'top');
       setFormImageWidth(activeSlot.imageWidth || 180);
@@ -1356,13 +1365,14 @@ function FullStudioInner() {
 
   const handleClearImage = () => {
     setFormImageUrl('');
+    setFormPhotoCaption('');
     setPages(prevPages => prevPages.map(pg => {
       if (pg.slots.some(s => s.id === activeSlotId)) {
         return {
           ...pg,
           slots: pg.slots.map(s => {
             if (s.id === activeSlotId) {
-              return { ...s, imageUrl: '' };
+              return { ...s, imageUrl: '', photoCaption: '' };
             }
             return s;
           })
@@ -2090,6 +2100,7 @@ function FullStudioInner() {
       subHeadline: '',
       summary: '',
       imageUrl: '',
+      photoCaption: '',
       imageAlignment: 'Center Wrap'
     };
 
@@ -2385,6 +2396,7 @@ function FullStudioInner() {
                 width: formW,
                 height: formH,
                 imageUrl: formImageUrl,
+                photoCaption: formPhotoCaption,
                 imageAlignment: formImageAlign,
                 imageAlign: formImageAlign,
                 imageWidth: formImageWidth,
@@ -2593,6 +2605,7 @@ function FullStudioInner() {
             categoryBadge: s.categoryBadge,
             summary: s.summary,
             imageUrl: s.imageUrl,
+            photoCaption: s.photoCaption || '',
             imageAlignment: s.imageAlignment,
             imageWidth: s.imageWidth,
             imageHeight: s.imageHeight,
@@ -3510,6 +3523,11 @@ function FullStudioInner() {
                                     <span>{Math.round(s.imageWidth || 180)}×{Math.round(s.imageHeight || 140)}px</span>
                                   </div>
                                 </span>
+                                <BroadsheetPhotoCaption
+                                  caption={s.photoCaption}
+                                  width={isTopSpanPhoto ? '100%' : `${currentImgW}px`}
+                                  marginLeft={isTopSpanPhoto ? '0px' : `${photoPxX}px`}
+                                />
                               </div>
                             );
 
@@ -3686,6 +3704,11 @@ function FullStudioInner() {
                                   <span>{Math.round(s.imageWidth || comp.photoSectionW)}×{Math.round(s.imageHeight || 140)}px</span>
                                 </div>
                               </span>
+                              <BroadsheetPhotoCaption
+                                caption={s.photoCaption}
+                                width={s.imageWidth && s.imageWidth < comp.photoSectionW ? `${displayImgW}px` : '100%'}
+                                marginLeft={s.imageWidth && s.imageWidth < comp.photoSectionW ? `${localPhotoPxX}px` : '0px'}
+                              />
                             </div>
                           );
 
@@ -4109,6 +4132,25 @@ function FullStudioInner() {
                     }}
                     placeholder="or paste Image URL (https://...)"
                     className="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-red-500 text-slate-800 p-2 rounded-xl outline-none text-xs transition-colors shadow-xs"
+                  />
+                </div>
+                <div className="space-y-1 pt-1">
+                  <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider flex items-center justify-between">
+                    <span>Photo Caption / Source (1 Line)</span>
+                    <span className="text-[9px] font-normal text-slate-400">Shown below image</span>
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={140}
+                    value={formPhotoCaption}
+                    onChange={(e) => {
+                      const cap = e.target.value;
+                      setFormPhotoCaption(cap);
+                      handleUpdateSlotField('photoCaption', cap);
+                    }}
+                    style={{ fontFamily: "'Noto Sans Devanagari', sans-serif" }}
+                    placeholder="e.g. फ़ाइल फोटो • स्रोत: संवाददाता / एजेंसी"
+                    className="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-red-500 text-slate-800 px-2.5 py-2 rounded-xl outline-none text-xs leading-normal transition-colors shadow-xs"
                   />
                 </div>
               </div>
