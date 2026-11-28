@@ -96,17 +96,15 @@ function ReporterProfileContent() {
     pressIdUrl: { label: '1. News Reporter ID Card (Press Card)', badge: 'Press Pass' },
     aadharFrontUrl: { label: '2. Aadhaar Card (Front Side)', badge: 'Aadhaar Front' },
     aadharBackUrl: { label: '3. Aadhaar Card (Back Side)', badge: 'Aadhaar Back' },
-    reporterProofUrl: { label: '4. Ground Reporting / Byline Proof', badge: 'Work Proof' }
+    panUrl: { label: '4. PAN Card', badge: 'PAN Card' },
+    reporterProofUrl: { label: '5. Ground Reporting / Byline Proof', badge: 'Work Proof' }
   };
 
   const documentTypeTitle = (() => {
-    if (parsedDocs && (parsedDocs.pressIdUrl || parsedDocs.reporterProofUrl)) {
-      return 'Press Card & Aadhaar Verification';
+    if (parsedDocs && (parsedDocs.panUrl || parsedDocs.pressIdUrl || parsedDocs.reporterProofUrl)) {
+      return 'Press Card, Aadhaar & PAN Verification';
     }
-    if (reporter?.idProofType === 'REPORTER_BADGE') {
-      return 'Press Card & Aadhaar Verification';
-    }
-    return 'Press Card & Aadhaar Verification';
+    return 'Press Card, Aadhaar & PAN Verification';
   })();
 
   return (

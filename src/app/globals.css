@@ -133,6 +133,15 @@ mark {
   font-weight: 700 !important;
 }
 
+.article-body span[style*="background-color"]:not([style*="transparent"]) {
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+.dark .article-body span[style*="background-color"]:not([style*="transparent"]):not([style*="color:"]):not([style*=";color"]) {
+  color: #0f172a !important;
+}
+
 b,
 strong {
   font-weight: 800 !important;

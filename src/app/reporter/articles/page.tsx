@@ -549,7 +549,7 @@ function ReporterArticlesContent() {
               
               {/* Category & Headline */}
               <div className="space-y-1.5">
-                <h2 className="text-xl sm:text-2xl font-black font-serif text-slate-900 leading-tight">
+                <h2 className="text-xl sm:text-2xl font-black font-serif text-slate-900 leading-[1.35] pt-0.5">
                   {previewArticle.title}
                 </h2>
                 {previewArticle.subHeadline && (

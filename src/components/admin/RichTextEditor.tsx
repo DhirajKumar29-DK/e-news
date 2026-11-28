@@ -6,7 +6,7 @@ import {
   List, ListOrdered, Quote, Link as LinkIcon, Unlink,
   Undo2, Redo2, RemoveFormatting,
   Maximize2, Minimize2, X, Heading2, Heading3, Pilcrow,
-  Palette, ChevronDown, Check,
+  Palette, Highlighter, ChevronDown, Check,
   Search, Globe, FileText, ExternalLink, Loader2
 } from 'lucide-react';
 import { articleService, ArticleData } from '@/services/articleService';
@@ -20,6 +20,16 @@ const COLOR_PALETTE = [
   { name: 'Purple', value: '#9333ea' },
   { name: 'Rose Pink', value: '#e11d48' },
   { name: 'Muted Gray', value: '#64748b' }
+];
+
+const HIGHLIGHT_PALETTE = [
+  { name: 'Classic Yellow', value: '#fef08a', isClear: false },
+  { name: 'Neon Green', value: '#bbf7d0', isClear: false },
+  { name: 'Sky Cyan', value: '#bae6fd', isClear: false },
+  { name: 'Soft Pink', value: '#fbcfe8', isClear: false },
+  { name: 'Warm Amber', value: '#fed7aa', isClear: false },
+  { name: 'Lavender', value: '#e9d5ff', isClear: false },
+  { name: 'Remove Highlight', value: 'transparent', isClear: true }
 ];
 
 interface RichTextEditorProps {
@@ -43,7 +53,9 @@ export default function RichTextEditor({
   const [isTweetModalOpen, setIsTweetModalOpen] = useState(false);
   const [tweetInput, setTweetInput] = useState('');
   const [isColorPickerOpen, setIsColorPickerOpen] = useState(false);
+  const [isHighlightPickerOpen, setIsHighlightPickerOpen] = useState(false);
   const [currentColor, setCurrentColor] = useState('#0f172a');
+  const [currentHighlight, setCurrentHighlight] = useState('#fef08a');
   const savedRangeRef = useRef<Range | null>(null);
 
   // Link Modal States (SEO Linking Engine)
@@ -322,7 +334,7 @@ export default function RichTextEditor({
     updateActiveStates();
   };
 
-  const execCommand = (cmd: string, val: string | undefined = undefined) => {
+  const runWithSavedSelection = (actionFn: () => void) => {
     const target = getTarget();
     if (!target) return;
 
@@ -332,55 +344,62 @@ export default function RichTextEditor({
     restoreSelection();
 
     try {
-      document.execCommand(cmd, false, val);
+      actionFn();
     } catch (err) {
-      console.warn('execCommand failed:', cmd, err);
+      console.warn('Editor command failed:', err);
     }
 
     saveCurrentSelection();
     handleInput();
     updateActiveStates();
+  };
+
+  const execCommand = (cmd: string, val: string | undefined = undefined) => {
+    runWithSavedSelection(() => {
+      document.execCommand(cmd, false, val);
+    });
   };
 
   const handleApplyColor = (color: string) => {
     setCurrentColor(color);
     setIsColorPickerOpen(false);
-    const target = getTarget();
-    if (!target) return;
-
-    restoreSelection();
-    target.focus({ preventScroll: true });
-    restoreSelection();
-
-    try {
+    runWithSavedSelection(() => {
       document.execCommand('foreColor', false, color);
-    } catch (err) {
-      console.warn('foreColor failed', err);
-    }
+    });
+  };
 
-    saveCurrentSelection();
-    handleInput();
-    updateActiveStates();
+  const handleApplyHighlight = (color: string) => {
+    setCurrentHighlight(color);
+    setIsHighlightPickerOpen(false);
+    runWithSavedSelection(() => {
+      if (color === 'transparent') {
+        try {
+          document.execCommand('hiliteColor', false, 'transparent');
+        } catch {
+          document.execCommand('backColor', false, 'transparent');
+        }
+      } else {
+        try {
+          const ok = document.execCommand('hiliteColor', false, color);
+          if (!ok) {
+            document.execCommand('backColor', false, color);
+          }
+        } catch {
+          document.execCommand('backColor', false, color);
+        }
+      }
+    });
   };
 
   const formatBlock = (tag: 'p' | 'h2' | 'h3' | 'blockquote') => {
-    const target = getTarget();
-    if (!target) return;
-
-    restoreSelection();
-    target.focus({ preventScroll: true });
-    restoreSelection();
-
-    // Cross-browser formatBlock tag handling
-    try {
-      document.execCommand('formatBlock', false, `<${tag}>`);
-    } catch {
-      document.execCommand('formatBlock', false, tag);
-    }
-
-    saveCurrentSelection();
-    handleInput();
-    updateActiveStates();
+    runWithSavedSelection(() => {
+      // Cross-browser formatBlock tag handling
+      try {
+        document.execCommand('formatBlock', false, `<${tag}>`);
+      } catch {
+        document.execCommand('formatBlock', false, tag);
+      }
+    });
   };
 
   // Debounced search for published internal articles
@@ -679,9 +698,12 @@ export default function RichTextEditor({
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               saveCurrentSelection();
+              setIsHighlightPickerOpen(false);
               setIsColorPickerOpen(prev => !prev);
             }}
-            className="h-7 px-1.5 rounded flex items-center space-x-1 hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer"
+            className={`h-7 px-1.5 rounded flex items-center space-x-1 transition-colors cursor-pointer ${
+              isColorPickerOpen ? 'bg-slate-200 text-slate-900 ring-1 ring-red-400' : 'hover:bg-slate-100 text-slate-700'
+            }`}
             title="Text Color (Font Color)"
           >
             <div className="flex flex-col items-center">
@@ -699,8 +721,17 @@ export default function RichTextEditor({
               className="absolute left-0 top-full mt-1.5 p-2.5 bg-white rounded-xl shadow-xl border border-slate-200 z-50 w-52 space-y-2 animate-in fade-in zoom-in-95 duration-100"
               onMouseDown={(e) => e.stopPropagation()}
             >
-              <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-1">
-                Choose Text Color
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                  Choose Text Color
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsColorPickerOpen(false)}
+                  className="p-0.5 rounded text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
               </div>
               <div className="grid grid-cols-4 gap-1.5">
                 {COLOR_PALETTE.map((c) => (
@@ -725,6 +756,89 @@ export default function RichTextEditor({
                   type="color"
                   value={currentColor}
                   onChange={(e) => handleApplyColor(e.target.value)}
+                  className="w-7 h-7 rounded border-0 cursor-pointer p-0 bg-transparent"
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Text Highlighter Picker */}
+        <div className="relative">
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              saveCurrentSelection();
+              setIsColorPickerOpen(false);
+              setIsHighlightPickerOpen(prev => !prev);
+            }}
+            className={`h-7 px-1.5 rounded flex items-center space-x-1 transition-colors cursor-pointer ${
+              isHighlightPickerOpen ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-400' : 'hover:bg-slate-100 text-slate-700'
+            }`}
+            title="Highlight Text (Background Highlight)"
+          >
+            <div className="flex flex-col items-center">
+              <Highlighter className="w-3.5 h-3.5 text-amber-600" />
+              <span
+                className="w-3.5 h-1 rounded-full mt-0.5 border border-black/15"
+                style={{ backgroundColor: currentHighlight === 'transparent' ? '#fef08a' : currentHighlight }}
+              />
+            </div>
+            <ChevronDown className="w-2.5 h-2.5 text-slate-400" />
+          </button>
+
+          {isHighlightPickerOpen && (
+            <div
+              className="absolute left-0 top-full mt-1.5 p-2.5 bg-white rounded-xl shadow-xl border border-slate-200 z-50 w-56 space-y-2 animate-in fade-in zoom-in-95 duration-100"
+              onMouseDown={(e) => {
+                if ((e.target as HTMLElement).tagName !== 'INPUT') {
+                  e.preventDefault();
+                }
+                e.stopPropagation();
+              }}
+            >
+              <div className="flex items-center justify-between px-1 border-b border-slate-100 pb-1">
+                <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                  Highlight Color
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsHighlightPickerOpen(false)}
+                  className="p-0.5 rounded text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {HIGHLIGHT_PALETTE.map((c) => (
+                  <button
+                    key={c.value}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleApplyHighlight(c.value)}
+                    className={`h-8 rounded-lg flex items-center justify-center border transition-transform cursor-pointer relative shadow-2xs hover:scale-105 ${
+                      c.isClear ? 'border-dashed border-red-300 bg-red-50 text-red-600 text-[10px] font-bold col-span-2 px-2' : 'border-slate-300'
+                    }`}
+                    style={c.isClear ? undefined : { backgroundColor: c.value }}
+                    title={c.name}
+                  >
+                    {c.isClear ? (
+                      <span>Remove</span>
+                    ) : (
+                      currentHighlight === c.value && (
+                        <Check className="w-3.5 h-3.5 text-slate-800 stroke-[3]" />
+                      )
+                    )}
+                  </button>
+                ))}
+              </div>
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between px-1">
+                <label className="text-[11px] font-bold text-slate-600 cursor-pointer">Custom Highlight:</label>
+                <input
+                  type="color"
+                  value={currentHighlight === 'transparent' ? '#fef08a' : currentHighlight}
+                  onChange={(e) => handleApplyHighlight(e.target.value)}
                   className="w-7 h-7 rounded border-0 cursor-pointer p-0 bg-transparent"
                 />
               </div>
@@ -892,11 +1006,11 @@ export default function RichTextEditor({
             }}
             data-placeholder={placeholder}
             style={{ caretColor: '#0f172a', userSelect: 'text', WebkitUserSelect: 'text' }}
-            className="min-h-[220px] max-h-[460px] overflow-y-auto p-4 outline-none text-slate-800 text-sm leading-relaxed cursor-text select-text caret-slate-900 selection:bg-red-100 selection:text-red-900
+            className="min-h-[220px] max-h-[460px] overflow-y-auto p-4 outline-none text-slate-800 text-sm leading-[1.75] cursor-text select-text caret-slate-900 selection:bg-red-100 selection:text-red-900
               empty:before:content-[attr(data-placeholder)] empty:before:absolute empty:before:top-4 empty:before:left-4 empty:before:text-slate-400 empty:before:pointer-events-none empty:before:select-none
-              [&>h2]:text-xl [&>h2]:font-black [&>h2]:font-serif [&>h2]:text-slate-900 [&>h2]:mt-4 [&>h2]:mb-2 [&>h2]:border-b [&>h2]:border-slate-100 [&>h2]:pb-1
-              [&>h3]:text-base [&>h3]:font-bold [&>h3]:font-serif [&>h3]:text-slate-900 [&>h3]:mt-3 [&>h3]:mb-1.5
-              [&>p]:mb-3 [&>p]:leading-relaxed
+              [&>h2]:text-xl [&>h2]:font-black [&>h2]:font-serif [&>h2]:leading-[1.45] [&>h2]:text-slate-900 [&>h2]:mt-4 [&>h2]:mb-2 [&>h2]:border-b [&>h2]:border-slate-100 [&>h2]:pb-1
+              [&>h3]:text-base [&>h3]:font-bold [&>h3]:font-serif [&>h3]:leading-[1.45] [&>h3]:text-slate-900 [&>h3]:mt-3 [&>h3]:mb-1.5
+              [&>p]:mb-3 [&>p]:leading-[1.75]
               [&>blockquote:not(.twitter-tweet)]:border-l-4 [&>blockquote:not(.twitter-tweet)]:border-red-600 [&>blockquote:not(.twitter-tweet)]:pl-4 [&>blockquote:not(.twitter-tweet)]:py-1 [&>blockquote:not(.twitter-tweet)]:italic [&>blockquote:not(.twitter-tweet)]:my-3 [&>blockquote:not(.twitter-tweet)]:text-slate-700 [&>blockquote:not(.twitter-tweet)]:bg-red-50/40 [&>blockquote:not(.twitter-tweet)]:rounded-r
               [&_.twitter-tweet-container]:my-4 [&_.twitter-tweet-container]:p-3.5 [&_.twitter-tweet-container]:bg-slate-900 [&_.twitter-tweet-container]:text-white [&_.twitter-tweet-container]:rounded-xl [&_.twitter-tweet-container]:text-xs [&_.twitter-tweet-container]:border [&_.twitter-tweet-container]:border-slate-800 [&_.twitter-tweet-container]:shadow-sm
               [&_.twitter-tweet]:border-0 [&_.twitter-tweet]:p-0 [&_.twitter-tweet]:m-0 [&_.twitter-tweet]:text-slate-300
@@ -981,11 +1095,11 @@ export default function RichTextEditor({
                   }}
                   data-placeholder={placeholder}
                   style={{ caretColor: '#0f172a', userSelect: 'text', WebkitUserSelect: 'text' }}
-                  className="min-h-[460px] outline-none text-slate-800 text-base leading-relaxed cursor-text select-text caret-slate-900 selection:bg-red-100 selection:text-red-900
+                  className="min-h-[460px] outline-none text-slate-800 text-base leading-[1.75] cursor-text select-text caret-slate-900 selection:bg-red-100 selection:text-red-900
                     empty:before:content-[attr(data-placeholder)] empty:before:absolute empty:before:top-8 empty:before:left-8 empty:before:text-slate-400 empty:before:pointer-events-none empty:before:select-none
-                    [&>h2]:text-2xl [&>h2]:font-black [&>h2]:font-serif [&>h2]:text-slate-900 [&>h2]:mt-6 [&>h2]:mb-3 [&>h2]:border-b [&>h2]:border-slate-100 [&>h2]:pb-1.5
-                    [&>h3]:text-lg [&>h3]:font-bold [&>h3]:font-serif [&>h3]:text-slate-900 [&>h3]:mt-4 [&>h3]:mb-2
-                    [&>p]:mb-4 [&>p]:leading-relaxed
+                    [&>h2]:text-2xl [&>h2]:font-black [&>h2]:font-serif [&>h2]:leading-[1.45] [&>h2]:text-slate-900 [&>h2]:mt-6 [&>h2]:mb-3 [&>h2]:border-b [&>h2]:border-slate-100 [&>h2]:pb-1.5
+                    [&>h3]:text-lg [&>h3]:font-bold [&>h3]:font-serif [&>h3]:leading-[1.45] [&>h3]:text-slate-900 [&>h3]:mt-4 [&>h3]:mb-2
+                    [&>p]:mb-4 [&>p]:leading-[1.75]
                     [&>blockquote:not(.twitter-tweet)]:border-l-4 [&>blockquote:not(.twitter-tweet)]:border-red-600 [&>blockquote:not(.twitter-tweet)]:pl-4 [&>blockquote:not(.twitter-tweet)]:py-1.5 [&>blockquote:not(.twitter-tweet)]:italic [&>blockquote:not(.twitter-tweet)]:my-4 [&>blockquote:not(.twitter-tweet)]:text-slate-700 [&>blockquote:not(.twitter-tweet)]:bg-red-50/40 [&>blockquote:not(.twitter-tweet)]:rounded-r
                     [&_.twitter-tweet-container]:my-6 [&_.twitter-tweet-container]:p-4 [&_.twitter-tweet-container]:bg-slate-900 [&_.twitter-tweet-container]:text-white [&_.twitter-tweet-container]:rounded-xl [&_.twitter-tweet-container]:text-xs [&_.twitter-tweet-container]:border [&_.twitter-tweet-container]:border-slate-800 [&_.twitter-tweet-container]:shadow-sm
                     [&_.twitter-tweet]:border-0 [&_.twitter-tweet]:p-0 [&_.twitter-tweet]:m-0 [&_.twitter-tweet]:text-slate-300

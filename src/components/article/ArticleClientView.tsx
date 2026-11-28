@@ -525,7 +525,7 @@ export default function ArticleClientView({ initialArticle }: ArticleClientViewP
                 </span>
               </div>
 
-              <h1 className="text-2xl sm:text-3xl lg:text-[34px] font-bold font-serif text-slate-900 dark:text-white leading-tight break-words [overflow-wrap:anywhere]">
+              <h1 className="text-2xl sm:text-3xl lg:text-[34px] font-bold font-serif text-slate-900 dark:text-white leading-[1.35] pt-0.5 break-words [overflow-wrap:anywhere]">
                 {article.title}
               </h1>
 

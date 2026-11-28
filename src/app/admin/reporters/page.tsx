@@ -475,20 +475,29 @@ function AdminReportersContent() {
                           {/* ID Proof Document Preview */}
                           <td className="py-3.5 px-4">
                             {rep.idProofUrl ? (
-                              rep.idProofUrl.trim().startsWith('{') ? (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setSelectedReporter(rep);
-                                    setIsViewModalOpen(true);
-                                  }}
-                                  className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition-colors cursor-pointer group"
-                                  title="Review all 4 uploaded accreditation documents"
-                                >
-                                  <FileCheck className="w-3.5 h-3.5 text-blue-600" />
-                                  <span>4 Docs (Review)</span>
-                                </button>
-                              ) : (
+                              rep.idProofUrl.trim().startsWith('{') ? (() => {
+                                let docCount = 4;
+                                try {
+                                  const parsed = JSON.parse(rep.idProofUrl);
+                                  if (parsed && typeof parsed === 'object') {
+                                    docCount = Object.values(parsed).filter(Boolean).length || docCount;
+                                  }
+                                } catch (_) {}
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedReporter(rep);
+                                      setIsViewModalOpen(true);
+                                    }}
+                                    className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition-colors cursor-pointer group"
+                                    title={`Review all ${docCount} uploaded accreditation documents`}
+                                  >
+                                    <FileCheck className="w-3.5 h-3.5 text-blue-600" />
+                                    <span>{docCount} Docs (Review)</span>
+                                  </button>
+                                );
+                              })() : (
                                 <a
                                   href={resolveProofUrl(rep.idProofUrl)}
                                   target="_blank"

@@ -167,6 +167,21 @@ function ReporterAuthForm() {
       setErrorInfo(null);
       const uploadedUrl = await reporterAuthService.uploadIdProof(file);
       setDocuments(prev => ({ ...prev, [field]: uploadedUrl }));
+      const errKeyMap: Record<string, string> = {
+        pressIdUrl: 'pressId',
+        aadharFrontUrl: 'aadhar',
+        aadharBackUrl: 'aadhar',
+        panUrl: 'pan',
+        reporterProofUrl: 'proof',
+      };
+      const errKey = errKeyMap[field];
+      if (errKey) {
+        setFieldErrors(prev => {
+          const next = { ...prev };
+          delete next[errKey];
+          return next;
+        });
+      }
     } catch (err: any) {
       setErrorInfo({ message: err.message || 'Failed to upload document. Please try again.' });
     } finally {
@@ -267,6 +282,9 @@ function ReporterAuthForm() {
     }
     if (!documents.aadharFrontUrl || !documents.aadharBackUrl) {
       errors.aadhar = 'Aadhaar Card (Front and Back) is required.';
+    }
+    if (!documents.panUrl) {
+      errors.pan = 'PAN Card (Image or PDF) is required.';
     }
     if (!documents.reporterProofUrl) {
       errors.proof = 'Reporter ground reporting proof document is required.';
@@ -1315,11 +1333,11 @@ function ReporterAuthForm() {
                   )}
                 </div>
 
-                {/* 3. PAN Card (Optional) */}
+                {/* 3. PAN Card (Mandatory) */}
                 <div className="p-3 rounded-xl border border-slate-200 bg-white space-y-1.5 shadow-2xs">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-800">
-                      3. PAN Card <span className="text-slate-400 font-normal">(Optional)</span>
+                      3. PAN Card <span className="text-red-500">*</span>
                     </span>
                     {documents.panUrl && (
                       <span className="text-[10px] font-bold text-emerald-600 flex items-center space-x-1">
@@ -1342,7 +1360,7 @@ function ReporterAuthForm() {
                   ) : (
                     <label className="flex items-center justify-center space-x-2 py-2 px-3 border border-dashed border-slate-300 hover:border-slate-400 rounded-lg bg-slate-50 cursor-pointer text-xs font-bold text-slate-700">
                       <UploadCloud className="w-4 h-4 text-slate-500" />
-                      <span>{uploadingDocField === 'panUrl' ? 'Uploading...' : 'Upload PAN Card'}</span>
+                      <span>{uploadingDocField === 'panUrl' ? 'Uploading...' : 'Upload PAN Card (Image / PDF)'}</span>
                       <input
                         type="file"
                         accept="image/*,application/pdf"
@@ -1351,6 +1369,9 @@ function ReporterAuthForm() {
                         onChange={e => e.target.files?.[0] && handleDocUpload('panUrl', e.target.files[0])}
                       />
                     </label>
+                  )}
+                  {fieldErrors.pan && (
+                    <p className="text-[10.5px] text-rose-600 font-semibold">{fieldErrors.pan}</p>
                   )}
                 </div>
 

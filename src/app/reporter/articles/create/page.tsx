@@ -179,7 +179,8 @@ function CreateArticleContent() {
             placeholder="e.g. Flood Alert in North Bihar: Ganga Water Crosses Danger Mark in 4 Districts"
             value={title}
             onChange={e => setTitle(e.target.value)}
-            className="w-full px-4 py-3 bg-slate-50 focus:bg-white border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all font-serif"
+            style={{ fontFamily: "'Merriweather', Georgia, 'Noto Sans Devanagari', serif" }}
+            className="w-full px-4 py-3 bg-slate-50 focus:bg-white border border-slate-200 rounded-2xl text-sm font-bold leading-normal text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all font-serif"
           />
         </div>
 

@@ -64,7 +64,7 @@ export function formatArticleHtml(input: string | null | undefined): string {
   html = html.replace(/style\s*=\s*(["'])([\s\S]*?)\1/gi, (match, quote, styleStr) => {
     const cleaned = styleStr
       .replace(/(?:font-family|font-size|line-height)\s*:[^;]+;?/gi, '')
-      .replace(/background(?:-color)?\s*:\s*(?:transparent|initial|rgba?\(\s*255\s*,\s*255\s*,\s*255[^)]*\)|#fff(?:fff)?);?/gi, '')
+      .replace(/background(?:-color)?\s*:\s*(?:transparent|initial|rgba?\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)|rgba?\(\s*255\s*,\s*255\s*,\s*255[^)]*\)|#fff(?:fff)?);?/gi, '')
       .trim();
     return cleaned ? `style=${quote}${cleaned}${quote}` : '';
   });

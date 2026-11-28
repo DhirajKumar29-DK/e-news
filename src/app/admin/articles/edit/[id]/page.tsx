@@ -327,7 +327,7 @@ function EditArticleContent() {
                     {status === 'PUBLISHED' ? 'Live Story' : 'Draft'}
                   </span>
                   <span className="text-slate-300">•</span>
-                  <span className="text-xs font-bold text-slate-600 truncate max-w-[240px] sm:max-w-md">
+                  <span className="text-xs font-bold text-slate-600 truncate max-w-[240px] sm:max-w-md py-0.5 leading-normal">
                     {title || 'Untitled News Story'}
                   </span>
                 </div>
@@ -434,13 +434,14 @@ function EditArticleContent() {
                     placeholder="Enter bold, captivating headline..."
                     value={title}
                     onChange={(e) => handleTitleChange(e.target.value)}
-                    className="w-full bg-transparent border-0 outline-none p-0 text-2xl sm:text-3xl font-black font-serif text-slate-900 placeholder:text-slate-300 focus:ring-0 leading-tight resize-none"
+                    style={{ fontFamily: "'Merriweather', Georgia, 'Noto Sans Devanagari', serif" }}
+                    className="w-full bg-transparent border-0 outline-none pt-2 pb-1 px-0 text-2xl sm:text-3xl font-black font-serif text-slate-900 placeholder:text-slate-300 focus:ring-0 leading-[1.45] resize-none"
                   />
                 </div>
 
                 {/* Slug Permalink Pill */}
-                <div className="flex items-center justify-between bg-slate-50 border border-slate-200/90 rounded-xl px-3.5 py-2 text-xs">
-                  <div className="flex items-center space-x-1.5 overflow-hidden text-slate-500 font-mono text-xs w-full">
+                <div className="flex items-center justify-between bg-slate-50 border border-slate-200/90 rounded-xl px-3.5 py-1.5 text-xs">
+                  <div className="flex items-center space-x-1.5 min-w-0 flex-1 text-slate-500 font-mono text-xs">
                     <Globe className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span className="text-slate-400 font-medium select-none shrink-0 font-sans">
                       vartiq.com/article/
@@ -453,7 +454,8 @@ function EditArticleContent() {
                         setSlug(slugify(e.target.value));
                         setIsSlugManuallyEdited(true);
                       }}
-                      className="w-full bg-transparent border-0 outline-none p-0 text-xs font-mono text-slate-800 placeholder-slate-400 font-bold"
+                      style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Noto Sans Devanagari', monospace" }}
+                      className="w-full min-w-0 bg-transparent border-0 outline-none py-1 px-0 text-xs font-mono leading-normal text-slate-800 placeholder-slate-400 font-bold"
                     />
                   </div>
                   <button
