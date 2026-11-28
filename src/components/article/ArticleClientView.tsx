@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { videoService, VideoData } from '@/services/videoService';
@@ -200,21 +200,42 @@ export default function ArticleClientView({ initialArticle }: ArticleClientViewP
     return 0;
   });
   const [hasLiked, setHasLiked] = useState(false);
+  const hasInteractedWithLikeRef = useRef(false);
   const [copied, setCopied] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
 
   useEffect(() => {
-    if (typeof activeArticle?.likesCount === 'number') {
+    if (!hasInteractedWithLikeRef.current && typeof activeArticle?.likesCount === 'number') {
       setLikes(activeArticle.likesCount);
     }
   }, [activeArticle?.likesCount]);
+
+  // Background real-time sync for likesCount so cached SSR pages immediately display latest DB likes
+  useEffect(() => {
+    const targetKey = activeArticle?.id || articleId || activeArticle?.slug;
+    if (!targetKey) return;
+
+    let cancelled = false;
+    articleService.getLikes(targetKey)
+      .then(res => {
+        if (!cancelled && !hasInteractedWithLikeRef.current && typeof res?.likesCount === 'number') {
+          setLikes(res.likesCount);
+        }
+      })
+      .catch(() => {
+        // Fallback silently to cached SSR likesCount if lightweight endpoint is unreachable
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [articleId, activeArticle?.id, activeArticle?.slug]);
 
   // Check localStorage if this user already liked this article in this browser
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
       const likedList: string[] = JSON.parse(localStorage.getItem('vartiq_liked_articles') || '[]');
-      const targetKey = activeArticle?.id || articleId || activeArticle?.slug;
       if (
         (activeArticle?.id && likedList.includes(activeArticle.id)) ||
         (articleId && likedList.includes(articleId)) ||
@@ -231,52 +252,33 @@ export default function ArticleClientView({ initialArticle }: ArticleClientViewP
     const targetKey = activeArticle?.id || articleId || activeArticle?.slug;
     if (!targetKey) return;
 
-    if (!hasLiked) {
-      // 1. Optimistic UI update
-      setLikes(prev => prev + 1);
-      setHasLiked(true);
+    hasInteractedWithLikeRef.current = true;
+    const nextLiked = !hasLiked;
+    const action = nextLiked ? 'like' : 'unlike';
 
-      // 2. Persist in user's localStorage
-      try {
-        const likedList: string[] = JSON.parse(localStorage.getItem('vartiq_liked_articles') || '[]');
-        if (!likedList.includes(targetKey)) {
-          likedList.push(targetKey);
-          localStorage.setItem('vartiq_liked_articles', JSON.stringify(likedList));
-        }
-      } catch {}
+    // 1. Optimistic UI update
+    setHasLiked(nextLiked);
+    setLikes(prev => (nextLiked ? prev + 1 : Math.max(0, prev - 1)));
 
-      // 3. Increment permanently in Database via Backend API
-      try {
-        const res = await articleService.toggleLike(targetKey, 'like');
-        if (typeof res?.likesCount === 'number') {
-          setLikes(res.likesCount);
-        }
-      } catch (err) {
-        console.error('Failed to register like on server:', err);
+    // 2. Persist or remove in user's localStorage
+    try {
+      const likedList: string[] = JSON.parse(localStorage.getItem('vartiq_liked_articles') || '[]');
+      const updated = nextLiked
+        ? (likedList.includes(targetKey) ? likedList : [...likedList, targetKey])
+        : likedList.filter(
+            k => k !== targetKey && k !== activeArticle?.id && k !== articleId && k !== activeArticle?.slug
+          );
+      localStorage.setItem('vartiq_liked_articles', JSON.stringify(updated));
+    } catch {}
+
+    // 3. Sync atomically with Database via Backend API
+    try {
+      const res = await articleService.toggleLike(targetKey, action);
+      if (typeof res?.likesCount === 'number') {
+        setLikes(res.likesCount);
       }
-    } else {
-      // 1. Optimistic UI update
-      setLikes(prev => Math.max(0, prev - 1));
-      setHasLiked(false);
-
-      // 2. Remove from user's localStorage
-      try {
-        const likedList: string[] = JSON.parse(localStorage.getItem('vartiq_liked_articles') || '[]');
-        const updated = likedList.filter(
-          k => k !== targetKey && k !== activeArticle?.id && k !== articleId && k !== activeArticle?.slug
-        );
-        localStorage.setItem('vartiq_liked_articles', JSON.stringify(updated));
-      } catch {}
-
-      // 3. Decrement in Database via Backend API
-      try {
-        const res = await articleService.toggleLike(targetKey, 'unlike');
-        if (typeof res?.likesCount === 'number') {
-          setLikes(res.likesCount);
-        }
-      } catch (err) {
-        console.error('Failed to register unlike on server:', err);
-      }
+    } catch (err) {
+      console.error(`Failed to register ${action} on server:`, err);
     }
   };
 
@@ -440,7 +442,7 @@ export default function ArticleClientView({ initialArticle }: ArticleClientViewP
     timeAgo: formatTimeAgo(activeArticle.publishedAt || activeArticle.createdAt),
     readTime: `${activeArticle.readTimeMinutes || 3} min read`,
     viewsCount: activeArticle.viewsCount,
-    likesCount: activeArticle.likesCount || likes,
+    likesCount: likes,
     rawContent: activeArticle.content
   };
 

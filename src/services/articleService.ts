@@ -267,7 +267,16 @@ export const articleService = {
     return data.data.imageUrl;
   },
 
-  // 10. Toggle Like Article (Atomic Increment/Decrement)
+  // 10. Lightweight Fetch for Real-Time Likes Count (bypasses browser cache without altering viewsCount)
+  async getLikes(idOrSlug: string): Promise<{ id: string; likesCount: number }> {
+    const res = await apiRequest<{ success: boolean; data: { id: string; likesCount: number } }>(
+      `/articles/${encodeURIComponent(idOrSlug)}/like`,
+      { cache: 'no-store' }
+    );
+    return res.data;
+  },
+
+  // 11. Toggle Like Article (Atomic Increment/Decrement)
   async toggleLike(idOrSlug: string, action: 'like' | 'unlike' = 'like'): Promise<{ id: string; likesCount: number }> {
     const res = await apiRequest<{ success: boolean; data: { id: string; likesCount: number } }>(
       `/articles/${encodeURIComponent(idOrSlug)}/like`,
