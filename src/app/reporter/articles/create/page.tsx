@@ -13,6 +13,9 @@ import { articleService } from '@/services/articleService';
 import { categoryService, CategoryData } from '@/services/categoryService';
 import RichTextEditor from '@/components/admin/RichTextEditor';
 import { StateOptionGroups } from '@/components/common/StateOptionGroups';
+import { TypingLanguage } from '@/utils/hindiTransliterate';
+import { TypingLanguageToggle, readStoredTypingLanguage } from '@/components/common/TypingLanguageToggle';
+import { TranslatableInput } from '@/components/common/TranslatableField';
 
 const FALLBACK_CATEGORIES: { id: string; slug: string; name: string }[] = [
   { id: '1', slug: 'india', name: 'India / National' },
@@ -50,6 +53,11 @@ function CreateArticleContent() {
   const [isUploadingImg, setIsUploadingImg] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [typingLang, setTypingLang] = useState<TypingLanguage>('en');
+
+  React.useEffect(() => {
+    setTypingLang(readStoredTypingLanguage());
+  }, []);
 
   const handleAddBullet = () => {
     setBulletPoints(prev => [...prev, '']);
@@ -151,7 +159,7 @@ function CreateArticleContent() {
       </div>
 
       {/* Top Header Card */}
-      <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-xs">
+      <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="space-y-1">
           <h1 className="text-xl sm:text-2xl font-black font-serif text-slate-900">
             Draft Field News Story
@@ -160,6 +168,7 @@ function CreateArticleContent() {
             Submitted stories are reviewed by the Vartiq editorial desk before live publication.
           </p>
         </div>
+        <TypingLanguageToggle value={typingLang} onChange={setTypingLang} />
       </div>
 
       {errorMsg && (
@@ -176,12 +185,13 @@ function CreateArticleContent() {
           <label className="block text-xs font-black uppercase tracking-wider text-slate-700">
             Story Headline / Title *
           </label>
-          <input
+          <TranslatableInput
             type="text"
             required
+            typingLang={typingLang}
             placeholder="e.g. Flood Alert in North Bihar: Ganga Water Crosses Danger Mark in 4 Districts"
             value={title}
-            onChange={e => setTitle(e.target.value)}
+            onValueChange={setTitle}
             style={{ fontFamily: "'Merriweather', Georgia, 'Noto Sans Devanagari', serif" }}
             className="w-full px-4 py-3 bg-slate-50 focus:bg-white border border-slate-200 rounded-2xl text-sm font-bold leading-normal text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all font-serif"
           />
@@ -192,11 +202,12 @@ function CreateArticleContent() {
           <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600">
             Sub-Headline / 1-Line Summary
           </label>
-          <input
+          <TranslatableInput
             type="text"
+            typingLang={typingLang}
             placeholder="Brief 1-line key takeaway for readers..."
             value={subHeadline}
-            onChange={e => setSubHeadline(e.target.value)}
+            onValueChange={setSubHeadline}
             className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all"
           />
         </div>
@@ -291,11 +302,12 @@ function CreateArticleContent() {
           )}
 
           {featuredImage && (
-            <input
+            <TranslatableInput
               type="text"
+              typingLang={typingLang}
               placeholder="Photo caption or image source attribution..."
               value={imageCaption}
-              onChange={e => setImageCaption(e.target.value)}
+              onValueChange={setImageCaption}
               className="w-full px-3.5 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all mt-2"
             />
           )}
@@ -328,12 +340,14 @@ function CreateArticleContent() {
                 <span className="w-6 h-6 rounded-lg bg-white text-amber-800 text-xs font-bold flex items-center justify-center shrink-0 border border-amber-300 shadow-xs">
                   {idx + 1}
                 </span>
-                <input
+                <TranslatableInput
                   type="text"
+                  typingLang={typingLang}
+                  wrapperClassName="flex-1 min-w-0"
                   placeholder={`Key highlight point #${idx + 1}...`}
                   value={bullet}
-                  onChange={(e) => handleBulletChange(idx, e.target.value)}
-                  className="flex-1 px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all"
+                  onValueChange={(val) => handleBulletChange(idx, val)}
+                  className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all"
                 />
                 {bulletPoints.length > 1 && (
                   <button
@@ -364,6 +378,8 @@ function CreateArticleContent() {
           <RichTextEditor
             value={content}
             onChange={setContent}
+            typingLang={typingLang}
+            onTypingLangChange={setTypingLang}
             label="Story Content &amp; Full Report *"
             placeholder="Write the full report here... Include eyewitness quotes, official figures, and ground details."
           />

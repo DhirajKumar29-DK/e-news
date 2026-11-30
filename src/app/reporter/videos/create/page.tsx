@@ -12,6 +12,10 @@ import { ReporterLayout } from '@/components/reporter/ReporterLayout';
 import { useReporterAuth } from '@/context/ReporterAuthContext';
 import { videoService, CreateVideoInput } from '@/services/videoService';
 import { categoryService, CategoryData } from '@/services/categoryService';
+import { TypingLanguage } from '@/utils/hindiTransliterate';
+import { TypingLanguageToggle, readStoredTypingLanguage } from '@/components/common/TypingLanguageToggle';
+import { TranslatableInput, TranslatableTextarea } from '@/components/common/TranslatableField';
+import { slugifyHeadline } from '@/utils/seoUtils';
 
 const FALLBACK_CATEGORIES = [
   { id: '1', slug: 'india', name: 'India / National' },
@@ -51,6 +55,11 @@ function CreateVideoContent() {
   const [isUploadingThumb, setIsUploadingThumb] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [typingLang, setTypingLang] = useState<TypingLanguage>('en');
+
+  useEffect(() => {
+    setTypingLang(readStoredTypingLanguage());
+  }, []);
 
   useEffect(() => {
     categoryService.getCategories().then((cats) => {
@@ -62,14 +71,7 @@ function CreateVideoContent() {
     }).catch(console.warn);
   }, []);
 
-  const generateSlug = (str: string) => {
-    return str
-      .toLowerCase()
-      .trim()
-      .replace(/[^\w\s-]/g, '')
-      .replace(/[\s_-]+/g, '-')
-      .replace(/^-+|-+$/g, '');
-  };
+  const generateSlug = (str: string) => slugifyHeadline(str);
 
   const handleTitleChange = (val: string) => {
     setTitle(val);
@@ -182,13 +184,18 @@ function CreateVideoContent() {
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to Dashboard</span>
           </Link>
-          <h1 className="text-xl sm:text-2xl font-black font-serif text-slate-900 tracking-tight flex items-center gap-2">
-            <Video className="w-6 h-6 text-red-600" />
-            <span>Submit Ground Video Report</span>
-          </h1>
-          <p className="text-xs text-slate-500">
-            Submitted ground video reports undergo editorial verification before live publication.
-          </p>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h1 className="text-xl sm:text-2xl font-black font-serif text-slate-900 tracking-tight flex items-center gap-2">
+                <Video className="w-6 h-6 text-red-600" />
+                <span>Submit Ground Video Report</span>
+              </h1>
+              <p className="text-xs text-slate-500">
+                Submitted ground video reports undergo editorial verification before live publication.
+              </p>
+            </div>
+            <TypingLanguageToggle value={typingLang} onChange={setTypingLang} />
+          </div>
         </div>
       </div>
 
@@ -331,12 +338,13 @@ function CreateVideoContent() {
           <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600">
             2. Video Broadcast Headline / Title *
           </label>
-          <input
+          <TranslatableInput
             type="text"
             required
+            typingLang={typingLang}
             placeholder="e.g. Ground Report: Heavy Traffic & Waterlogging at Hajipur Bridge After Morning Rains"
             value={title}
-            onChange={e => handleTitleChange(e.target.value)}
+            onValueChange={handleTitleChange}
             className="w-full px-4 py-3 bg-slate-50 focus:bg-white border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all font-serif"
           />
         </div>
@@ -346,11 +354,12 @@ function CreateVideoContent() {
           <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600">
             3. Summary / What Happened (Description)
           </label>
-          <textarea
+          <TranslatableTextarea
             rows={3}
+            typingLang={typingLang}
             placeholder="Provide brief context on what readers and viewers will see in this video report..."
             value={description}
-            onChange={e => setDescription(e.target.value)}
+            onValueChange={setDescription}
             className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all leading-relaxed"
           />
         </div>
@@ -361,10 +370,11 @@ function CreateVideoContent() {
             <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600">
               Report Badge
             </label>
-            <input
+            <TranslatableInput
               type="text"
+              typingLang={typingLang}
               value={badge}
-              onChange={e => setBadge(e.target.value.toUpperCase())}
+              onValueChange={val => setBadge(val.toUpperCase())}
               placeholder="e.g. BREAKING NEWS, GROUND REPORT, EXCLUSIVE"
               className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-xs font-bold uppercase text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all placeholder:normal-case placeholder:font-normal placeholder:text-slate-400"
             />

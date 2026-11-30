@@ -7,6 +7,10 @@ import { AdminAuthProvider, useAdminAuth } from '@/context/AdminAuthContext';
 import { AdminSidebar } from '@/components/admin/AdminSidebar';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { videoService } from '@/services/videoService';
+import { TypingLanguage } from '@/utils/hindiTransliterate';
+import { TypingLanguageToggle, readStoredTypingLanguage } from '@/components/common/TypingLanguageToggle';
+import { TranslatableInput, TranslatableTextarea } from '@/components/common/TranslatableField';
+import { slugifyHeadline } from '@/utils/seoUtils';
 import {
   ArrowLeft, Upload, Link2, Youtube, Sparkles, Check,
   AlertCircle, Film, Image as ImageIcon, Eye, Play,
@@ -52,6 +56,11 @@ function AdminVideoCreateContent() {
   const [isUploadingThumb, setIsUploadingThumb] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [typingLang, setTypingLang] = useState<TypingLanguage>('en');
+
+  useEffect(() => {
+    setTypingLang(readStoredTypingLanguage());
+  }, []);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -69,14 +78,7 @@ function AdminVideoCreateContent() {
     }
   };
 
-  const generateSlug = (str: string) => {
-    return str
-      .toLowerCase()
-      .trim()
-      .replace(/[^\w\s-]/g, '')
-      .replace(/[\s_-]+/g, '-')
-      .replace(/^-+|-+$/g, '');
-  };
+  const generateSlug = (str: string) => slugifyHeadline(str);
 
   const handleVideoUrlChange = (url: string) => {
     setVideoUrl(url);
@@ -218,7 +220,9 @@ function AdminVideoCreateContent() {
             </div>
 
             {/* Actions */}
-            <div className="flex items-center space-x-2.5 shrink-0 self-end sm:self-auto">
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-end sm:self-auto">
+              <TypingLanguageToggle value={typingLang} onChange={setTypingLang} />
+
               {/* Push Notification Quick Checkbox */}
               <label
                 title="Send instant push notification to subscribers"
@@ -277,12 +281,13 @@ function AdminVideoCreateContent() {
                   <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 block mb-2">
                     Broadcast Headline <span className="text-red-500">*</span>
                   </label>
-                  <textarea
+                  <TranslatableTextarea
                     rows={2}
                     required
+                    typingLang={typingLang}
                     placeholder="Enter bold video headline..."
                     value={title}
-                    onChange={(e) => handleTitleChange(e.target.value)}
+                    onValueChange={handleTitleChange}
                     className="w-full bg-transparent border-0 outline-none p-0 text-2xl sm:text-3xl font-black font-serif text-slate-900 placeholder:text-slate-300 focus:ring-0 leading-tight resize-none"
                   />
                 </div>
@@ -306,10 +311,11 @@ function AdminVideoCreateContent() {
                   <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 block">
                     Broadcast Badge Tag
                   </label>
-                  <input
+                  <TranslatableInput
                     type="text"
+                    typingLang={typingLang}
                     value={badge}
-                    onChange={(e) => setBadge(e.target.value.toUpperCase())}
+                    onValueChange={(val) => setBadge(val.toUpperCase())}
                     placeholder="e.g. EXCLUSIVE, BREAKING NEWS, GROUND REPORT"
                     className="w-full px-3.5 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-xs font-bold uppercase text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all placeholder:normal-case placeholder:font-normal placeholder:text-slate-400"
                   />
@@ -423,10 +429,11 @@ function AdminVideoCreateContent() {
                   </h3>
                 </div>
 
-                <textarea
+                <TranslatableTextarea
                   rows={4}
+                  typingLang={typingLang}
                   value={description}
-                  onChange={(e) => setDescription(e.target.value)}
+                  onValueChange={setDescription}
                   placeholder="Detailed report context, key quotes, ground situation and news summary for this visual broadcast..."
                   className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 resize-none leading-relaxed"
                 />

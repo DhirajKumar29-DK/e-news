@@ -12,6 +12,10 @@ import { ReporterLayout } from '@/components/reporter/ReporterLayout';
 import { useReporterAuth } from '@/context/ReporterAuthContext';
 import { videoService, VideoData, CreateVideoInput } from '@/services/videoService';
 import { categoryService, CategoryData } from '@/services/categoryService';
+import { TypingLanguage } from '@/utils/hindiTransliterate';
+import { TypingLanguageToggle, readStoredTypingLanguage } from '@/components/common/TypingLanguageToggle';
+import { TranslatableInput, TranslatableTextarea } from '@/components/common/TranslatableField';
+import { slugifyHeadline } from '@/utils/seoUtils';
 
 const FALLBACK_CATEGORIES = [
   { id: '1', slug: 'india', name: 'India / National' },
@@ -58,6 +62,11 @@ function EditVideoContent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [typingLang, setTypingLang] = useState<TypingLanguage>('en');
+
+  useEffect(() => {
+    setTypingLang(readStoredTypingLanguage());
+  }, []);
 
   useEffect(() => {
     categoryService.getCategories().then((cats) => {
@@ -116,14 +125,7 @@ function EditVideoContent() {
     return () => { isMounted = false; };
   }, [id]);
 
-  const generateSlug = (str: string) => {
-    return str
-      .toLowerCase()
-      .trim()
-      .replace(/[^\w\s-]/g, '')
-      .replace(/[\s_-]+/g, '-')
-      .replace(/^-+|-+$/g, '');
-  };
+  const generateSlug = (str: string) => slugifyHeadline(str);
 
   const handleTitleChange = (val: string) => {
     setTitle(val);
@@ -261,8 +263,11 @@ function EditVideoContent() {
               </p>
             </div>
 
-            {/* Current Status Pill */}
-            {status && (
+            {/* Typing Language + Current Status Pill */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <TypingLanguageToggle value={typingLang} onChange={setTypingLang} />
+
+              {status && (
               <span className={`inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-xs font-bold border ${
                 status === 'PUBLISHED'
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -276,6 +281,7 @@ function EditVideoContent() {
                 <span>{status === 'PUBLISHED' ? 'Live on Site' : status === 'PENDING_REVIEW' ? 'In Review Queue' : 'Draft'}</span>
               </span>
             )}
+            </div>
           </div>
         </div>
       </div>
@@ -423,12 +429,13 @@ function EditVideoContent() {
           <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600">
             2. Video Broadcast Headline / Title *
           </label>
-          <input
+          <TranslatableInput
             type="text"
             required
+            typingLang={typingLang}
             placeholder="Headline of the ground report..."
             value={title}
-            onChange={e => handleTitleChange(e.target.value)}
+            onValueChange={handleTitleChange}
             className="w-full px-4 py-3 bg-slate-50 focus:bg-white border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all font-serif"
           />
         </div>
@@ -438,11 +445,12 @@ function EditVideoContent() {
           <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600">
             3. Story Summary &amp; Description
           </label>
-          <textarea
+          <TranslatableTextarea
             rows={4}
+            typingLang={typingLang}
             placeholder="Context, ground observations, and details of this report..."
             value={description}
-            onChange={e => setDescription(e.target.value)}
+            onValueChange={setDescription}
             className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all leading-relaxed"
           />
         </div>
@@ -453,10 +461,11 @@ function EditVideoContent() {
             <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600">
               Report Badge
             </label>
-            <input
+            <TranslatableInput
               type="text"
+              typingLang={typingLang}
               value={badge}
-              onChange={e => setBadge(e.target.value.toUpperCase())}
+              onValueChange={val => setBadge(val.toUpperCase())}
               placeholder="e.g. GROUND REPORT, EXCLUSIVE"
               className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-xs font-bold uppercase text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all"
             />

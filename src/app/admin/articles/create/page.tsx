@@ -19,6 +19,9 @@ import { CategoryManagerModal } from '@/components/admin/CategoryManagerModal';
 import RichTextEditor from '@/components/admin/RichTextEditor';
 import { PRODUCTION_CANONICAL_ORIGIN, slugifyHeadline } from '@/utils/seoUtils';
 import { StateOptionGroups } from '@/components/common/StateOptionGroups';
+import { TypingLanguage } from '@/utils/hindiTransliterate';
+import { TypingLanguageToggle, readStoredTypingLanguage } from '@/components/common/TypingLanguageToggle';
+import { TranslatableInput, TranslatableTextarea } from '@/components/common/TranslatableField';
 
 function CreateArticleContent() {
   const router = useRouter();
@@ -29,6 +32,11 @@ function CreateArticleContent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [typingLang, setTypingLang] = useState<TypingLanguage>('en');
+
+  useEffect(() => {
+    setTypingLang(readStoredTypingLanguage());
+  }, []);
 
   useEffect(() => {
     categoryService.getCategories(true).then((cats) => {
@@ -248,7 +256,9 @@ function CreateArticleContent() {
             </div>
 
             {/* Action Buttons */}
-            <div className="flex items-center space-x-2.5 shrink-0 self-end sm:self-auto">
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-end sm:self-auto">
+              <TypingLanguageToggle value={typingLang} onChange={setTypingLang} />
+
               {/* Push Notification Quick Checkbox */}
               <label
                 title="Send instant push notification to subscribers"
@@ -322,12 +332,13 @@ function CreateArticleContent() {
                       {title.length} chars
                     </span>
                   </div>
-                  <textarea
+                  <TranslatableTextarea
                     rows={2}
                     required
+                    typingLang={typingLang}
                     placeholder="Enter bold, captivating headline..."
                     value={title}
-                    onChange={(e) => handleTitleChange(e.target.value)}
+                    onValueChange={handleTitleChange}
                     style={{ fontFamily: "'Merriweather', Georgia, 'Noto Sans Devanagari', serif" }}
                     className="w-full bg-transparent border-0 outline-none pt-2 pb-1 px-0 text-2xl sm:text-3xl font-black font-serif text-slate-900 placeholder:text-slate-300 focus:ring-0 leading-[1.45] resize-none"
                   />
@@ -368,11 +379,12 @@ function CreateArticleContent() {
                   <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
                     Sub-Headline / Deck (Lead Paragraph Excerpt)
                   </label>
-                  <textarea
+                  <TranslatableTextarea
                     rows={2}
+                    typingLang={typingLang}
                     placeholder="Brief 1-2 sentence summary displayed under the headline on website and news cards..."
                     value={subHeadline}
-                    onChange={(e) => setSubHeadline(e.target.value)}
+                    onValueChange={setSubHeadline}
                     className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all leading-relaxed"
                   />
                 </div>
@@ -489,11 +501,12 @@ function CreateArticleContent() {
                     <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">
                       Photo Caption & Credit
                     </label>
-                    <input
+                    <TranslatableInput
                       type="text"
+                      typingLang={typingLang}
                       placeholder="e.g. Photo: Reuters / Jagran Bureau"
                       value={imageCaption}
-                      onChange={(e) => setImageCaption(e.target.value)}
+                      onValueChange={setImageCaption}
                       className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500"
                     />
                   </div>
@@ -573,12 +586,14 @@ function CreateArticleContent() {
                       <span className="w-6 h-6 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center shrink-0 border border-slate-200">
                         {idx + 1}
                       </span>
-                      <input
+                      <TranslatableInput
                         type="text"
+                        typingLang={typingLang}
+                        wrapperClassName="flex-1 min-w-0"
                         placeholder={`Key takeaway point #${idx + 1}...`}
                         value={bullet}
-                        onChange={(e) => handleBulletChange(idx, e.target.value)}
-                        className="flex-1 px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all"
+                        onValueChange={(val) => handleBulletChange(idx, val)}
+                        className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all"
                       />
                       {bulletPoints.length > 1 && (
                         <button
@@ -622,6 +637,8 @@ function CreateArticleContent() {
                 <RichTextEditor
                   value={content}
                   onChange={setContent}
+                  typingLang={typingLang}
+                  onTypingLangChange={setTypingLang}
                   label="Story Content / Body"
                   placeholder="Write the complete news story here... Use H2/H3 for subheadings, bullet points for lists, quotes for statements, or embed X posts."
                 />

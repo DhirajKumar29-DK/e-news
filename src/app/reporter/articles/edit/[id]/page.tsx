@@ -15,6 +15,9 @@ import { categoryService, CategoryData } from '@/services/categoryService';
 import RichTextEditor from '@/components/admin/RichTextEditor';
 import { normalizeStateSlug } from '@/constants/indianStates';
 import { StateOptionGroups } from '@/components/common/StateOptionGroups';
+import { TypingLanguage } from '@/utils/hindiTransliterate';
+import { TypingLanguageToggle, readStoredTypingLanguage } from '@/components/common/TypingLanguageToggle';
+import { TranslatableInput } from '@/components/common/TranslatableField';
 
 const FALLBACK_CATEGORIES: { id: string; slug: string; name: string }[] = [
   { id: '1', slug: 'india', name: 'India / National' },
@@ -57,6 +60,11 @@ function EditArticleContent() {
   const [isUploadingImg, setIsUploadingImg] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [typingLang, setTypingLang] = useState<TypingLanguage>('en');
+
+  useEffect(() => {
+    setTypingLang(readStoredTypingLanguage());
+  }, []);
 
   const handleAddBullet = () => {
     setBulletPoints(prev => [...prev, '']);
@@ -227,7 +235,9 @@ function EditArticleContent() {
         </div>
 
         {!isPublished && (
-          <div className="flex items-center space-x-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <TypingLanguageToggle value={typingLang} onChange={setTypingLang} />
+
             <button
               type="button"
               disabled={isSubmitting}
@@ -305,12 +315,13 @@ function EditArticleContent() {
           <label className="block text-xs font-black uppercase tracking-wider text-slate-700">
             Story Headline / Title *
           </label>
-          <input
+          <TranslatableInput
             type="text"
             required
+            typingLang={typingLang}
             disabled={isPublished}
             value={title}
-            onChange={e => setTitle(e.target.value)}
+            onValueChange={setTitle}
             style={{ fontFamily: "'Merriweather', Georgia, 'Noto Sans Devanagari', serif" }}
             className="w-full px-4 py-3 bg-slate-50 focus:bg-white border border-slate-200 rounded-2xl text-sm font-bold leading-normal text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all font-serif disabled:opacity-75"
           />
@@ -320,11 +331,12 @@ function EditArticleContent() {
           <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600">
             Sub-Headline / Summary
           </label>
-          <input
+          <TranslatableInput
             type="text"
+            typingLang={typingLang}
             disabled={isPublished}
             value={subHeadline}
-            onChange={e => setSubHeadline(e.target.value)}
+            onValueChange={setSubHeadline}
             className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all disabled:opacity-75"
           />
         </div>
@@ -422,12 +434,13 @@ function EditArticleContent() {
           ) : null}
 
           {featuredImage && (
-            <input
+            <TranslatableInput
               type="text"
+              typingLang={typingLang}
               disabled={isPublished}
               placeholder="Photo caption or image source attribution..."
               value={imageCaption}
-              onChange={e => setImageCaption(e.target.value)}
+              onValueChange={setImageCaption}
               className="w-full px-3.5 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all mt-2 disabled:opacity-75"
             />
           )}
@@ -462,13 +475,15 @@ function EditArticleContent() {
                 <span className="w-6 h-6 rounded-lg bg-white text-amber-800 text-xs font-bold flex items-center justify-center shrink-0 border border-amber-300 shadow-xs">
                   {idx + 1}
                 </span>
-                <input
+                <TranslatableInput
                   type="text"
+                  typingLang={typingLang}
+                  wrapperClassName="flex-1 min-w-0"
                   disabled={isPublished}
                   placeholder={`Key highlight point #${idx + 1}...`}
                   value={bullet}
-                  onChange={(e) => handleBulletChange(idx, e.target.value)}
-                  className="flex-1 px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all disabled:opacity-75"
+                  onValueChange={(val) => handleBulletChange(idx, val)}
+                  className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all disabled:opacity-75"
                 />
                 {!isPublished && bulletPoints.length > 1 && (
                   <button
@@ -501,6 +516,8 @@ function EditArticleContent() {
           <RichTextEditor
             value={content}
             onChange={setContent}
+            typingLang={typingLang}
+            onTypingLangChange={setTypingLang}
             label="Story Content &amp; Full Report *"
           />
         </div>
