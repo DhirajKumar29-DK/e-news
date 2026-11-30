@@ -1191,13 +1191,15 @@ export default function RichTextEditor({
         </button>
       </div>
 
-      {/* 7. Typing Switch + Fullscreen button (Right Aligned) */}
+      {/* 7. Fullscreen button (Right Aligned) */}
       <div className="ml-auto flex items-center space-x-1.5">
-        <TypingLanguageToggle
-          compact
-          value={activeTypingLang}
-          onChange={handleTypingLangChange}
-        />
+        {!controlledTypingLang && (
+          <TypingLanguageToggle
+            compact
+            value={activeTypingLang}
+            onChange={handleTypingLangChange}
+          />
+        )}
 
         <button
           type="button"
@@ -1220,45 +1222,37 @@ export default function RichTextEditor({
       </div>
     </div>
 
-    {activeTypingLang === 'hi' && (
+    {activeTypingLang === 'hi' && editorSuggestions.length > 0 && editorActiveWord && (
       <div className="flex flex-wrap items-center gap-1.5 px-3 py-1.5 bg-red-50/70 border-b border-red-100 text-xs">
         <span className="text-[10px] font-black uppercase tracking-wider text-red-700 select-none">
-          हिन्दी Typing ON:
+          हिन्दी:
         </span>
-        {editorSuggestions.length > 0 && editorActiveWord ? (
-          <>
-            {editorSuggestions.map((item, idx) => (
-              <button
-                key={`${item}-${idx}`}
-                type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  replaceEditorWord(
-                    editorActiveWord.node,
-                    editorActiveWord.start,
-                    editorActiveWord.end,
-                    item,
-                    true
-                  );
-                }}
-                className={`px-2 py-0.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
-                  idx === editorSugIndex
-                    ? 'bg-red-600 text-white shadow-2xs'
-                    : 'bg-white hover:bg-slate-100 text-slate-800 border border-red-200'
-                }`}
-              >
-                {item}
-              </button>
-            ))}
-            <span className="text-[10px] text-slate-500 ml-auto hidden sm:inline">
-              Space = चुनें • Ctrl+M = English
-            </span>
-          </>
-        ) : (
-          <span className="text-[11px] text-slate-600 font-medium">
-            English letters me type karein (e.g. <code className="font-mono bg-white px-1 rounded border border-red-200 text-red-700">dhiraj</code> + Space → <strong className="text-slate-900">धीरज</strong>) • Switch: <strong>Ctrl+M</strong>
-          </span>
-        )}
+        {editorSuggestions.map((item, idx) => (
+          <button
+            key={`${item}-${idx}`}
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              replaceEditorWord(
+                editorActiveWord.node,
+                editorActiveWord.start,
+                editorActiveWord.end,
+                item,
+                true
+              );
+            }}
+            className={`px-2 py-0.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+              idx === editorSugIndex
+                ? 'bg-red-600 text-white shadow-2xs'
+                : 'bg-white hover:bg-slate-100 text-slate-800 border border-red-200'
+            }`}
+          >
+            {item}
+          </button>
+        ))}
+        <span className="text-[10px] text-slate-500 ml-auto hidden sm:inline">
+          Space = चुनें • Ctrl+M = EN
+        </span>
       </div>
     )}
     </>
@@ -1321,6 +1315,11 @@ export default function RichTextEditor({
                 <h3 className="text-sm font-bold text-slate-900">{label} • Fullscreen Mode</h3>
               </div>
               <div className="flex items-center space-x-2">
+                <TypingLanguageToggle
+                  compact
+                  value={activeTypingLang}
+                  onChange={handleTypingLangChange}
+                />
                 <button
                   type="button"
                   onClick={() => setIsFullscreen(false)}
