@@ -96,6 +96,18 @@ function ReporterAuthForm() {
     }
   }, []);
 
+  const noNoticeRef = React.useRef<HTMLDivElement>(null);
+
+  // Auto-redirect to Home when user selects "No" on reporter question
+  useEffect(() => {
+    if (isReporterAnswer !== 'no') return;
+    noNoticeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const timer = setTimeout(() => {
+      router.push('/');
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [isReporterAnswer, router]);
+
   // Countdown timer for OTP resend
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -340,12 +352,12 @@ function ReporterAuthForm() {
         </Link>
       </div>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 flex items-center">
-        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 xl:gap-14 items-center">
+      <main className="flex-1 min-h-0 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pb-4 lg:overflow-hidden">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 xl:gap-14 items-stretch lg:h-full">
           
-          {/* 1. LEFT COLUMN: STICKY Animated Newsroom Showcase Card (Login & Signup) */}
-          <div className="hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-center">
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-red-950 p-7 xl:p-8 text-white shadow-2xl border border-slate-800/80 min-h-[580px] flex flex-col justify-between">
+          {/* 1. LEFT COLUMN: Fixed / Sticky Newsroom Showcase Card (Login & Signup) */}
+          <div className="hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-center lg:h-full overflow-hidden">
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-red-950 p-7 xl:p-8 text-white shadow-2xl border border-slate-800/80 h-full max-h-[620px] flex flex-col justify-between">
               
               {/* Glowing Background Radial Effects */}
               <div className="absolute -top-24 -right-24 w-80 h-80 bg-red-600/25 rounded-full blur-3xl pointer-events-none animate-pulse-soft" />
@@ -516,9 +528,10 @@ function ReporterAuthForm() {
             </div>
           </div>
 
-          {/* 2. RIGHT COLUMN: Login / Register Form Card (Scrollable) */}
-          <div className="lg:col-span-6 xl:col-span-5 w-full max-w-lg mx-auto lg:max-w-none lg:h-full lg:overflow-y-auto pr-1 flex flex-col justify-center">
-            <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xl shadow-slate-200/50 p-6 sm:p-8 space-y-6 my-auto">
+          {/* 2. RIGHT COLUMN: Login / Register Form Card (Independently Scrollable) */}
+          <div className="lg:col-span-6 xl:col-span-5 w-full max-w-lg mx-auto lg:max-w-none lg:h-full lg:overflow-y-auto pr-1 [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full">
+            <div className="min-h-full flex flex-col justify-center py-2">
+              <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xl shadow-slate-200/50 p-6 sm:p-8 space-y-6">
           
           {isSignupSuccess ? (
             /* REGISTRATION SUCCESSFUL - PENDING APPROVAL SCREEN */
@@ -1451,7 +1464,10 @@ function ReporterAuthForm() {
               )}
 
               {isReporterAnswer === 'no' && (
-                <div className="rounded-2xl border border-red-200 bg-red-50/50 p-6 text-center space-y-4 animate-in fade-in duration-300">
+                <div
+                  ref={noNoticeRef}
+                  className="rounded-2xl border border-red-200 bg-red-50/50 p-6 text-center space-y-4 animate-in fade-in duration-300"
+                >
                   <div className="w-14 h-14 mx-auto rounded-full bg-red-100 flex items-center justify-center text-red-600 shadow-xs">
                     <XCircle className="w-8 h-8" />
                   </div>
@@ -1477,6 +1493,19 @@ function ReporterAuthForm() {
                       No fee is charged to become a reporter on e-News. If anyone asks you for money, please report it immediately.
                     </p>
                   </div>
+
+                  <div className="pt-1 space-y-2">
+                    <p className="text-[11px] font-bold text-slate-500 animate-pulse">
+                      Redirecting to Home page...
+                    </p>
+                    <Link
+                      href="/"
+                      className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-sm transition-all flex items-center justify-center space-x-1.5"
+                    >
+                      <Home className="w-3.5 h-3.5" />
+                      <span>Go to Home Page Now</span>
+                    </Link>
+                  </div>
                 </div>
               )}
 
@@ -1499,6 +1528,7 @@ function ReporterAuthForm() {
           </>
         )}
 
+              </div>
             </div>
           </div>
 
