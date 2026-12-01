@@ -31,7 +31,7 @@ interface ArticleCoverMediaFieldProps {
 
 /**
  * Unified 16:9 Lead Cover Media selector shared across Admin & Reporter Article forms.
- * Allows choosing either a Cover Photo OR an Exclusive 10-20s Video Clip (with automatic frame thumbnail).
+ * Allows choosing either a Cover Photo OR an Exclusive Video Clip (with automatic frame thumbnail).
  */
 export const ArticleCoverMediaField: React.FC<ArticleCoverMediaFieldProps> = ({
   mediaType,
@@ -154,7 +154,7 @@ export const ArticleCoverMediaField: React.FC<ArticleCoverMediaFieldProps> = ({
             }`}
           >
             <Film className="w-3.5 h-3.5" />
-            <span>Exclusive Video (10–20s)</span>
+            <span>Exclusive Video</span>
           </button>
         </div>
       </div>
@@ -358,7 +358,7 @@ export const ArticleCoverMediaField: React.FC<ArticleCoverMediaFieldProps> = ({
                     </div>
                     <div>
                       <span className="text-xs font-black text-slate-900 block group-hover:text-red-600 transition-colors">
-                        {featuredVideo ? 'Click to replace exclusive video clip' : 'Click to choose 10–20s exclusive video or drag & drop'}
+                        {featuredVideo ? 'Click to replace exclusive video clip' : 'Click to choose exclusive video or drag & drop'}
                       </span>
                       <span className="text-[11px] text-slate-500 font-medium block mt-0.5">
                         MP4, WebM, MOV • Thumbnail is automatically generated from your video
