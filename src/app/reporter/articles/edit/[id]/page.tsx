@@ -13,7 +13,7 @@ import { useReporterAuth } from '@/context/ReporterAuthContext';
 import { articleService, ArticleData } from '@/services/articleService';
 import { categoryService, CategoryData } from '@/services/categoryService';
 import RichTextEditor from '@/components/admin/RichTextEditor';
-import { ArticleCoverVideoField } from '@/components/admin/ArticleCoverVideoField';
+import { ArticleCoverMediaField, CoverMediaType } from '@/components/admin/ArticleCoverMediaField';
 import { normalizeStateSlug } from '@/constants/indianStates';
 import { StateOptionGroups } from '@/components/common/StateOptionGroups';
 import { TypingLanguage } from '@/utils/hindiTransliterate';
@@ -55,11 +55,11 @@ function EditArticleContent() {
   const [articleState, setArticleState] = useState('');
   const [featuredImage, setFeaturedImage] = useState('');
   const [featuredVideo, setFeaturedVideo] = useState('');
+  const [coverMediaType, setCoverMediaType] = useState<CoverMediaType>('image');
   const [imageCaption, setImageCaption] = useState('');
   const [bulletPoints, setBulletPoints] = useState<string[]>(['', '', '']);
   const [tags, setTags] = useState('');
 
-  const [isUploadingImg, setIsUploadingImg] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [typingLang, setTypingLang] = useState<TypingLanguage>('en');
@@ -103,6 +103,7 @@ function EditArticleContent() {
           setArticleState(normalizeStateSlug(art.state) || '');
           setFeaturedImage(art.featuredImage || '');
           setFeaturedVideo(art.featuredVideo || '');
+          setCoverMediaType(art.featuredVideo ? 'video' : 'image');
           setImageCaption(art.imageCaption || '');
           setTags(art.tags || '');
 
@@ -127,22 +128,6 @@ function EditArticleContent() {
         .finally(() => setLoading(false));
     }
   }, [id]);
-
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files || !e.target.files[0]) return;
-    const file = e.target.files[0];
-
-    try {
-      setIsUploadingImg(true);
-      setErrorMsg(null);
-      const url = await articleService.uploadImage(file);
-      setFeaturedImage(url);
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to upload photo.');
-    } finally {
-      setIsUploadingImg(false);
-    }
-  };
 
   const handleUpdate = async (submitForReview: boolean) => {
     setErrorMsg(null);
@@ -171,7 +156,7 @@ function EditArticleContent() {
         subCategory: subCategory.trim() || null,
         state: articleState || null,
         featuredImage: featuredImage || null,
-        featuredVideo: featuredVideo.trim() || null,
+        featuredVideo: coverMediaType === 'video' ? (featuredVideo.trim() || null) : null,
         imageCaption: imageCaption.trim() || null,
         bulletPoints: activeBullets.length > 0 ? activeBullets : null,
         tags: tags.trim() || null,
@@ -390,73 +375,32 @@ function EditArticleContent() {
           </div>
         </div>
 
-        {/* Featured Image */}
-        <div className="space-y-2">
-          <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600">
-            Featured News Photo
-          </label>
+        {/* Cover Media: Photo OR Exclusive Video */}
+        <div className="space-y-2.5">
+          <ArticleCoverMediaField
+            mediaType={coverMediaType}
+            onMediaTypeChange={setCoverMediaType}
+            featuredImage={featuredImage}
+            onFeaturedImageChange={setFeaturedImage}
+            featuredVideo={featuredVideo}
+            onFeaturedVideoChange={setFeaturedVideo}
+            imageCaption={imageCaption}
+            title={title}
+            disabled={isPublished}
+            onError={msg => setErrorMsg(msg || null)}
+          />
 
-          {featuredImage ? (
-            <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 max-h-72">
-              <img
-                src={featuredImage}
-                alt="Featured Preview"
-                className="w-full h-64 object-cover"
-              />
-              {!isPublished && (
-                <button
-                  type="button"
-                  onClick={() => setFeaturedImage('')}
-                  className="absolute top-3 right-3 p-1.5 bg-black/60 text-white rounded-full hover:bg-black transition-colors"
-                  title="Remove Photo"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-          ) : !isPublished ? (
-            <label className="border-2 border-dashed border-slate-200 hover:border-slate-300 rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer bg-slate-50 hover:bg-slate-100/60 transition-colors">
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleImageUpload}
-                className="hidden"
-              />
-              {isUploadingImg ? (
-                <div className="space-y-1">
-                  <div className="w-6 h-6 border-2 border-red-600 border-t-transparent rounded-full animate-spin mx-auto" />
-                  <span className="text-xs font-bold text-slate-600 block">Uploading Photo...</span>
-                </div>
-              ) : (
-                <>
-                  <UploadCloud className="w-7 h-7 text-slate-400 mb-1.5" />
-                  <span className="text-xs font-bold text-slate-700 block">Upload Story Photo</span>
-                  <span className="text-[10px] text-slate-400 block">JPG, PNG, WebP (Max 15MB)</span>
-                </>
-              )}
-            </label>
-          ) : null}
-
-          {featuredImage && (
+          {(featuredImage || (coverMediaType === 'video' && featuredVideo)) && (
             <TranslatableInput
               type="text"
               typingLang={typingLang}
               disabled={isPublished}
-              placeholder="Photo caption or image source attribution..."
+              placeholder="Media caption or source attribution..."
               value={imageCaption}
               onValueChange={setImageCaption}
-              className="w-full px-3.5 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all mt-2 disabled:opacity-75"
+              className="w-full px-3.5 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all disabled:opacity-75"
             />
           )}
-
-          <ArticleCoverVideoField
-            videoUrl={featuredVideo}
-            onVideoUrlChange={setFeaturedVideo}
-            featuredImage={featuredImage}
-            onFeaturedImageChange={setFeaturedImage}
-            disabled={isPublished}
-            onError={msg => setErrorMsg(msg || null)}
-          />
         </div>
 
         {/* Key Story Highlights (Bullet Points) - Above Rich Text Editor */}

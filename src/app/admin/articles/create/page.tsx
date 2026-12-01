@@ -17,7 +17,7 @@ import { cleanHtmlToPlainText, stripHtml, formatArticleHtml } from '@/utils/text
 import { categoryService, CategoryData } from '@/services/categoryService';
 import { CategoryManagerModal } from '@/components/admin/CategoryManagerModal';
 import RichTextEditor from '@/components/admin/RichTextEditor';
-import { ArticleCoverVideoField } from '@/components/admin/ArticleCoverVideoField';
+import { ArticleCoverMediaField, CoverMediaType } from '@/components/admin/ArticleCoverMediaField';
 import { PRODUCTION_CANONICAL_ORIGIN, slugifyHeadline } from '@/utils/seoUtils';
 import { StateOptionGroups } from '@/components/common/StateOptionGroups';
 import { TypingLanguage } from '@/utils/hindiTransliterate';
@@ -56,6 +56,7 @@ function CreateArticleContent() {
   const [articleState, setArticleState] = useState('');
   const [subHeadline, setSubHeadline] = useState('');
   const [content, setContent] = useState('');
+  const [coverMediaType, setCoverMediaType] = useState<CoverMediaType>('image');
   const [featuredImage, setFeaturedImage] = useState('');
   const [featuredVideo, setFeaturedVideo] = useState('');
   const [imageCaption, setImageCaption] = useState('');
@@ -96,25 +97,6 @@ function CreateArticleContent() {
   const wordCount = plainTextContent ? plainTextContent.trim().split(/\s+/).filter(Boolean).length : 0;
   const readTimeMinutes = Math.max(1, Math.ceil(wordCount / 200));
   const charCount = plainTextContent.length;
-
-  // Upload state
-  const [imageInputMode, setImageInputMode] = useState<'upload' | 'url'>('upload');
-  const [isUploading, setIsUploading] = useState(false);
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      setIsUploading(true);
-      setErrorMsg('');
-      const uploadedUrl = await articleService.uploadImage(file);
-      setFeaturedImage(uploadedUrl);
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to upload image. Please try again.');
-    } finally {
-      setIsUploading(false);
-    }
-  };
 
   // Bullet Points (Key Highlights)
   const [bulletPoints, setBulletPoints] = useState<string[]>(['', '', '']);
@@ -187,7 +169,7 @@ function CreateArticleContent() {
         subHeadline: cleanedHeadline,
         content: formattedContent,
         featuredImage: featuredImage.trim() || null,
-        featuredVideo: featuredVideo.trim() || null,
+        featuredVideo: coverMediaType === 'video' ? (featuredVideo.trim() || null) : null,
         imageCaption: combinedCaption || null,
         authorName: authorName.trim() || 'News Desk',
         bulletPoints: activeBullets,
@@ -393,121 +375,30 @@ function CreateArticleContent() {
                 </div>
               </div>
 
-              {/* 2. Featured Media Banner */}
+              {/* 2. Featured Media Banner (Photo OR Exclusive Video) */}
               <div className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200/90 shadow-xs space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                  <div className="flex items-center space-x-2">
-                    <ImageIcon className="w-4 h-4 text-red-600" />
-                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">
-                      Lead Cover Media (16:9 Aspect Ratio)
-                    </h3>
-                  </div>
-
-                  {/* Mode switch */}
-                  <div className="flex items-center bg-slate-100 p-0.5 rounded-lg text-xs font-bold">
-                    <button
-                      type="button"
-                      onClick={() => setImageInputMode('upload')}
-                      className={`inline-flex items-center space-x-1.5 px-3 py-1 rounded-md transition-all cursor-pointer ${
-                        imageInputMode === 'upload'
-                          ? 'bg-white text-slate-900 shadow-2xs'
-                          : 'text-slate-500 hover:text-slate-800'
-                      }`}
-                    >
-                      <UploadCloud className="w-3.5 h-3.5" />
-                      <span>Upload File</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setImageInputMode('url')}
-                      className={`inline-flex items-center space-x-1.5 px-3 py-1 rounded-md transition-all cursor-pointer ${
-                        imageInputMode === 'url'
-                          ? 'bg-white text-slate-900 shadow-2xs'
-                          : 'text-slate-500 hover:text-slate-800'
-                      }`}
-                    >
-                      <LinkIcon className="w-3.5 h-3.5" />
-                      <span>Image URL</span>
-                    </button>
-                  </div>
-                </div>
-
-                {imageInputMode === 'upload' ? (
-                  <div>
-                    <label
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={async (e) => {
-                        e.preventDefault();
-                        const file = e.dataTransfer.files?.[0];
-                        if (file) {
-                          try {
-                            setIsUploading(true);
-                            setErrorMsg('');
-                            const uploadedUrl = await articleService.uploadImage(file);
-                            setFeaturedImage(uploadedUrl);
-                            setSuccessMsg('Image uploaded successfully from device!');
-                          } catch (err: any) {
-                            setErrorMsg(err.message || 'Failed to upload image.');
-                          } finally {
-                            setIsUploading(false);
-                          }
-                        }
-                      }}
-                      className="border-2 border-dashed border-slate-300 hover:border-red-500 bg-slate-50/50 hover:bg-red-50/20 rounded-2xl p-6 sm:p-8 flex flex-col items-center justify-center cursor-pointer transition-all group"
-                    >
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleFileUpload}
-                        disabled={isUploading}
-                        className="hidden"
-                      />
-                      {isUploading ? (
-                        <div className="flex flex-col items-center space-y-3 py-3">
-                          <div className="w-8 h-8 border-3 border-red-600 border-t-transparent rounded-full animate-spin" />
-                          <span className="text-xs font-black text-slate-800 animate-pulse">
-                            Uploading image to server...
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="flex flex-col items-center space-y-2 text-center">
-                          <div className="w-12 h-12 rounded-xl bg-white border border-slate-200 text-slate-700 group-hover:text-red-600 group-hover:scale-105 flex items-center justify-center transition-all shadow-2xs">
-                            <UploadCloud className="w-6 h-6" />
-                          </div>
-                          <div>
-                            <span className="text-xs font-black text-slate-900 block group-hover:text-red-600 transition-colors">
-                              Click to choose photo or drag & drop here
-                            </span>
-                            <span className="text-[11px] text-slate-400 font-medium block mt-0.5">
-                              High-resolution JPG, PNG, or WebP up to 15MB
-                            </span>
-                          </div>
-                        </div>
-                      )}
-                    </label>
-                  </div>
-                ) : (
-                  <div>
-                    <input
-                      type="url"
-                      placeholder="https://images.unsplash.com/... or paste direct web image link"
-                      value={featuredImage}
-                      onChange={(e) => setFeaturedImage(e.target.value)}
-                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500"
-                    />
-                  </div>
-                )}
+                <ArticleCoverMediaField
+                  mediaType={coverMediaType}
+                  onMediaTypeChange={setCoverMediaType}
+                  featuredImage={featuredImage}
+                  onFeaturedImageChange={setFeaturedImage}
+                  featuredVideo={featuredVideo}
+                  onFeaturedVideoChange={setFeaturedVideo}
+                  imageCaption={imageCaption}
+                  onError={setErrorMsg}
+                  onSuccess={setSuccessMsg}
+                />
 
                 {/* Caption & Alt Text Row */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div>
                     <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">
-                      Photo Caption & Credit
+                      Media Caption &amp; Credit
                     </label>
                     <TranslatableInput
                       type="text"
                       typingLang={typingLang}
-                      placeholder="e.g. Photo: Reuters / Jagran Bureau"
+                      placeholder="e.g. Photo/Video: Vartiq Bureau"
                       value={imageCaption}
                       onValueChange={setImageCaption}
                       className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500"
@@ -515,7 +406,7 @@ function CreateArticleContent() {
                   </div>
                   <div>
                     <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">
-                      Image Alt Text (Google SEO)
+                      Image / Thumbnail Alt Text (Google SEO)
                     </label>
                     <input
                       type="text"
@@ -526,46 +417,6 @@ function CreateArticleContent() {
                     />
                   </div>
                 </div>
-
-                {/* Live Preview */}
-                {featuredImage && (
-                  <div className="mt-3 rounded-xl overflow-hidden border border-slate-200 bg-slate-900 relative group shadow-2xs">
-                    <div className="aspect-[16/9] w-full">
-                      <img
-                        src={featuredImage}
-                        alt="Cover Preview"
-                        className="w-full h-full object-cover"
-                        onError={(e) => {
-                          (e.target as any).src = 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=1200';
-                        }}
-                      />
-                    </div>
-                    <div className="absolute top-3 right-3 flex items-center space-x-2">
-                      <button
-                        type="button"
-                        onClick={() => setFeaturedImage('')}
-                        className="px-2.5 py-1.5 rounded-lg bg-black/70 hover:bg-red-600 text-white text-xs font-bold backdrop-blur-sm transition-colors cursor-pointer flex items-center space-x-1"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Remove</span>
-                      </button>
-                    </div>
-                    {imageCaption && (
-                      <div className="absolute bottom-0 inset-x-0 bg-black/75 backdrop-blur-xs text-white text-xs px-4 py-1.5 font-medium truncate">
-                        {imageCaption}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <ArticleCoverVideoField
-                  videoUrl={featuredVideo}
-                  onVideoUrlChange={setFeaturedVideo}
-                  featuredImage={featuredImage}
-                  onFeaturedImageChange={setFeaturedImage}
-                  onError={setErrorMsg}
-                  onSuccess={setSuccessMsg}
-                />
               </div>
 
               {/* 3. Story Content / Body (Centerpiece) */}
