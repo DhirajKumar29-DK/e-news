@@ -4,12 +4,14 @@ import React from 'react';
 import { useRouter } from 'next/navigation';
 import { useLanguage } from '@/context/LanguageContext';
 import { ArrowRight, Clock } from 'lucide-react';
+import { VideoThumbnailOverlay } from '@/components/common/VideoThumbnailOverlay';
 
 interface GridItem {
   id: string;
   category: string;
   title: any;
   imageUrl: string;
+  hasVideo?: boolean;
   timeAgo?: any;
   readTime?: any;
 }
@@ -49,7 +51,7 @@ export const GridSection: React.FC<GridSectionProps> = ({
         {/* 1st Card: Lead Card on Mobile */}
         {items[0] && (
           <article
-            onClick={() => router.push(`/article/${items[0].id}`)}
+            onClick={() => router.push(`/article/${items[0].hasVideo ? `${items[0].id}?play=1` : items[0].id}`)}
             className="w-full min-w-0 max-w-full bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden cursor-pointer transition-all group flex flex-col justify-between"
           >
             <div className="aspect-[16/9] bg-slate-100 dark:bg-slate-800 overflow-hidden relative">
@@ -64,6 +66,7 @@ export const GridSection: React.FC<GridSectionProps> = ({
               <span className="absolute top-2.5 left-2.5 bg-slate-950/85 text-white text-[10px] font-black px-2.5 py-1 rounded uppercase tracking-wider">
                 {items[0].category}
               </span>
+              <VideoThumbnailOverlay hasVideo={items[0].hasVideo} variant="card" />
             </div>
             <div className="p-4 flex-1 w-full min-w-0 flex flex-col justify-between space-y-2.5">
               <h3 className="text-base font-serif font-bold text-slate-900 dark:text-white group-hover:text-jagran-red transition-colors leading-snug break-words [overflow-wrap:anywhere]">
@@ -83,7 +86,7 @@ export const GridSection: React.FC<GridSectionProps> = ({
         {items.slice(1).map((item) => (
           <article
             key={item.id}
-            onClick={() => router.push(`/article/${item.id}`)}
+            onClick={() => router.push(`/article/${item.hasVideo ? `${item.id}?play=1` : item.id}`)}
             className="w-full min-w-0 max-w-full bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden cursor-pointer transition-all group flex flex-row items-center p-2.5 gap-3"
           >
             <div className="w-28 h-20 rounded-lg overflow-hidden relative shrink-0 bg-slate-100 dark:bg-slate-800">
@@ -95,6 +98,7 @@ export const GridSection: React.FC<GridSectionProps> = ({
                 }}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
               />
+              <VideoThumbnailOverlay hasVideo={item.hasVideo} variant="thumb" />
             </div>
             <div className="flex-1 min-w-0 flex flex-col justify-between">
               <div>
@@ -127,7 +131,7 @@ export const GridSection: React.FC<GridSectionProps> = ({
         {items.slice(0, 4).map((item) => (
           <article
             key={item.id}
-            onClick={() => router.push(`/article/${item.id}`)}
+            onClick={() => router.push(`/article/${item.hasVideo ? `${item.id}?play=1` : item.id}`)}
             className="w-full min-w-0 max-w-full bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden cursor-pointer transition-all group flex flex-col justify-between"
           >
             <div className="aspect-[16/9] bg-slate-100 dark:bg-slate-800 overflow-hidden relative">
@@ -142,6 +146,7 @@ export const GridSection: React.FC<GridSectionProps> = ({
               <span className="absolute top-2.5 left-2.5 bg-slate-950/85 text-white text-[10px] sm:text-[11px] font-black px-2.5 py-1 rounded uppercase tracking-wider">
                 {item.category}
               </span>
+              <VideoThumbnailOverlay hasVideo={item.hasVideo} variant="card" />
             </div>
             <div className="p-4 flex-1 w-full min-w-0 flex flex-col justify-between space-y-3">
               <h3 className="text-sm sm:text-base font-serif font-bold text-slate-900 dark:text-white group-hover:text-jagran-red transition-colors leading-snug line-clamp-3 break-words [overflow-wrap:anywhere]">

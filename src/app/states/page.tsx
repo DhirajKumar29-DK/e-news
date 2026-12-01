@@ -25,6 +25,8 @@ import {
 import { formatTimeAgo } from '@/utils/timeAgo';
 import { stripHtml } from '@/utils/textUtils';
 import { SITE_URL } from '@/config/env';
+import { VideoThumbnailOverlay } from '@/components/common/VideoThumbnailOverlay';
+import { resolveMediaUrl } from '@/utils/videoThumbnail';
 
 const FALLBACK_ARTICLE_IMG =
   'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=800&q=80';
@@ -41,10 +43,11 @@ function getDisplayFields(
   const stateMeta = getStateMeta(article.state);
 
   return {
-    href: `/article/${slugOrId}`,
+    href: article.featuredVideo ? `/article/${slugOrId}?play=1` : `/article/${slugOrId}`,
     title: cleanTitle,
     summary: cleanSummary,
-    imageUrl: article.featuredImage || FALLBACK_ARTICLE_IMG,
+    imageUrl: resolveMediaUrl(article.featuredImage) || FALLBACK_ARTICLE_IMG,
+    hasVideo: Boolean(article.featuredVideo),
     categoryLabel: (article.subCategory || article.category || 'NEWS').toUpperCase(),
     stateLabel: stateMeta ? stateMeta.name : '',
     timeAgo: t(formatTimeAgo(article.publishedAt || article.createdAt))
@@ -456,13 +459,14 @@ function StatesHubContent() {
                           href={top.href}
                           className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center group pb-4 border-b border-slate-100 dark:border-slate-800"
                         >
-                          <div className="md:col-span-5 aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700">
+                          <div className="md:col-span-5 aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 relative">
                             <img
                               src={top.imageUrl}
                               alt={top.title}
                               onError={handleImgError}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                             />
+                            <VideoThumbnailOverlay hasVideo={top.hasVideo} variant="card" />
                           </div>
                           <div className="md:col-span-7 space-y-2 min-w-0">
                             <span className="inline-block text-[10px] font-black uppercase tracking-wider text-jagran-red">
@@ -494,13 +498,14 @@ function StatesHubContent() {
                                   href={item.href}
                                   className="flex items-start gap-3 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800/80 hover:border-slate-200 dark:hover:border-slate-700 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-all group"
                                 >
-                                  <div className="w-24 h-16 rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200/70 dark:border-slate-700">
+                                  <div className="w-24 h-16 rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200/70 dark:border-slate-700 relative">
                                     <img
                                       src={item.imageUrl}
                                       alt={item.title}
                                       onError={handleImgError}
                                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                     />
+                                    <VideoThumbnailOverlay hasVideo={item.hasVideo} variant="thumb" />
                                   </div>
                                   <div className="flex-1 min-w-0 space-y-1">
                                     <span className="text-[10px] font-black uppercase text-jagran-red tracking-wider block truncate">
@@ -577,6 +582,7 @@ function StatesHubContent() {
                               <span className="absolute top-3 left-3 bg-jagran-red text-white text-xs font-bold px-3 py-1 rounded shadow uppercase tracking-wide">
                                 {lead.categoryLabel}
                               </span>
+                              <VideoThumbnailOverlay hasVideo={lead.hasVideo} variant="hero" />
                             </div>
                             <div className="p-4 sm:p-6 space-y-2.5 sm:space-y-3">
                               <h2 className="text-base sm:text-2xl font-black text-slate-900 dark:text-white group-hover:text-jagran-red transition-colors leading-snug sm:leading-tight font-serif break-words">
@@ -617,13 +623,14 @@ function StatesHubContent() {
                                 href={item.href}
                                 className="bg-white dark:bg-brand-dark-card rounded-xl border border-slate-200 dark:border-slate-800 p-3 sm:p-4 shadow-xs hover:shadow-md transition-all group flex flex-row items-center gap-3 sm:gap-4"
                               >
-                                <div className="w-28 h-20 sm:w-44 sm:h-28 rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200/80 dark:border-slate-700">
+                                <div className="w-28 h-20 sm:w-44 sm:h-28 rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200/80 dark:border-slate-700 relative">
                                   <img
                                     src={item.imageUrl}
                                     alt={item.title}
                                     onError={handleImgError}
                                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                   />
+                                  <VideoThumbnailOverlay hasVideo={item.hasVideo} variant="thumb" />
                                 </div>
                                 <div className="flex-1 min-w-0 space-y-1.5 sm:space-y-2">
                                   <span className="text-[10px] sm:text-xs font-black uppercase text-jagran-red tracking-wider block">

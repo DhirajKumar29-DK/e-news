@@ -17,6 +17,7 @@ import { cleanHtmlToPlainText, stripHtml, formatArticleHtml } from '@/utils/text
 import { categoryService, CategoryData } from '@/services/categoryService';
 import { CategoryManagerModal } from '@/components/admin/CategoryManagerModal';
 import RichTextEditor from '@/components/admin/RichTextEditor';
+import { ArticleCoverVideoField } from '@/components/admin/ArticleCoverVideoField';
 import { PRODUCTION_CANONICAL_ORIGIN, slugifyHeadline } from '@/utils/seoUtils';
 import { StateOptionGroups } from '@/components/common/StateOptionGroups';
 import { TypingLanguage } from '@/utils/hindiTransliterate';
@@ -56,6 +57,7 @@ function CreateArticleContent() {
   const [subHeadline, setSubHeadline] = useState('');
   const [content, setContent] = useState('');
   const [featuredImage, setFeaturedImage] = useState('');
+  const [featuredVideo, setFeaturedVideo] = useState('');
   const [imageCaption, setImageCaption] = useState('');
   const [imageAlt, setImageAlt] = useState('');
   const [authorName, setAuthorName] = useState(user?.name || 'News Desk');
@@ -185,6 +187,7 @@ function CreateArticleContent() {
         subHeadline: cleanedHeadline,
         content: formattedContent,
         featuredImage: featuredImage.trim() || null,
+        featuredVideo: featuredVideo.trim() || null,
         imageCaption: combinedCaption || null,
         authorName: authorName.trim() || 'News Desk',
         bulletPoints: activeBullets,
@@ -554,6 +557,15 @@ function CreateArticleContent() {
                     )}
                   </div>
                 )}
+
+                <ArticleCoverVideoField
+                  videoUrl={featuredVideo}
+                  onVideoUrlChange={setFeaturedVideo}
+                  featuredImage={featuredImage}
+                  onFeaturedImageChange={setFeaturedImage}
+                  onError={setErrorMsg}
+                  onSuccess={setSuccessMsg}
+                />
               </div>
 
               {/* 3. Story Content / Body (Centerpiece) */}

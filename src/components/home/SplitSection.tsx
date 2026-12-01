@@ -4,6 +4,7 @@ import React from 'react';
 import { useRouter } from 'next/navigation';
 import { useLanguage } from '@/context/LanguageContext';
 import { ArrowRight, Clock } from 'lucide-react';
+import { VideoThumbnailOverlay } from '@/components/common/VideoThumbnailOverlay';
 
 interface SplitItem {
   id: string;
@@ -11,6 +12,7 @@ interface SplitItem {
   title: any;
   summary?: any;
   imageUrl: string;
+  hasVideo?: boolean;
   timeAgo?: any;
   readTime?: any;
 }
@@ -53,7 +55,7 @@ export const SplitSection: React.FC<SplitSectionProps> = ({
         {/* Left Half: Big Lead Feature Card (6 Cols) */}
         <div className="w-full min-w-0 lg:col-span-6">
           <article
-            onClick={() => router.push(`/article/${leadItem.id}`)}
+            onClick={() => router.push(`/article/${leadItem.hasVideo ? `${leadItem.id}?play=1` : leadItem.id}`)}
             className="h-full bg-white dark:bg-brand-dark-card rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden cursor-pointer transition-all group flex flex-col justify-between"
           >
             <div className="aspect-[16/10] bg-slate-900 overflow-hidden relative">
@@ -68,6 +70,7 @@ export const SplitSection: React.FC<SplitSectionProps> = ({
               <span className="absolute top-3.5 left-3.5 bg-jagran-red text-white text-xs font-black px-3 py-1 rounded uppercase tracking-wider">
                 {leadItem.category}
               </span>
+              <VideoThumbnailOverlay hasVideo={leadItem.hasVideo} variant="hero" />
             </div>
             <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between space-y-4">
               <div className="space-y-2.5">
@@ -101,7 +104,7 @@ export const SplitSection: React.FC<SplitSectionProps> = ({
           {gridItems.map((item) => (
             <article
               key={item.id}
-              onClick={() => router.push(`/article/${item.id}`)}
+              onClick={() => router.push(`/article/${item.hasVideo ? `${item.id}?play=1` : item.id}`)}
               className="bg-white dark:bg-brand-dark-card rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden cursor-pointer transition-all group flex flex-row items-center p-2.5 gap-3"
             >
               <div className="w-28 h-20 bg-slate-100 dark:bg-slate-800 rounded-lg overflow-hidden relative shrink-0">
@@ -113,6 +116,7 @@ export const SplitSection: React.FC<SplitSectionProps> = ({
                   }}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 />
+                <VideoThumbnailOverlay hasVideo={item.hasVideo} variant="thumb" />
               </div>
               <div className="flex-1 min-w-0 flex flex-col justify-between">
                 <div>
@@ -145,7 +149,7 @@ export const SplitSection: React.FC<SplitSectionProps> = ({
           {gridItems.slice(0, 4).map((item) => (
             <article
               key={item.id}
-              onClick={() => router.push(`/article/${item.id}`)}
+              onClick={() => router.push(`/article/${item.hasVideo ? `${item.id}?play=1` : item.id}`)}
               className="bg-white dark:bg-brand-dark-card rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden cursor-pointer transition-all group flex flex-col items-stretch justify-between"
             >
               <div className="w-full aspect-[16/10] bg-slate-100 dark:bg-slate-800 overflow-hidden relative shrink-0">
@@ -160,6 +164,7 @@ export const SplitSection: React.FC<SplitSectionProps> = ({
                 <span className="absolute top-2.5 left-2.5 bg-slate-900/80 backdrop-blur text-white text-xs font-bold px-2.5 py-0.5 rounded uppercase">
                   {item.category}
                 </span>
+                <VideoThumbnailOverlay hasVideo={item.hasVideo} variant="card" />
               </div>
               <div className="flex-1 min-w-0 p-3.5 flex flex-col justify-between">
                 <div>

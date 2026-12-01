@@ -11,6 +11,8 @@ import { HomeArticlesResponse, ArticleData } from '@/services/articleService';
 import { formatTimeAgo } from '@/utils/timeAgo';
 import { stripHtml } from '@/utils/textUtils';
 import { AdSlot } from '@/components/common';
+import { VideoThumbnailOverlay } from '@/components/common/VideoThumbnailOverlay';
+import { resolveMediaUrl } from '@/utils/videoThumbnail';
 
 interface HeroSectionProps {
   dynamicData?: HomeArticlesResponse | null;
@@ -132,7 +134,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ dynamicData, allArticl
     id: dynamicData.leadStory.slug || dynamicData.leadStory.id,
     title: stripHtml(dynamicData.leadStory.title),
     summary: stripHtml(dynamicData.leadStory.subHeadline) || stripHtml(dynamicData.leadStory.content).slice(0, 160) + '...',
-    imageUrl: dynamicData.leadStory.featuredImage || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=1200&q=80',
+    imageUrl: resolveMediaUrl(dynamicData.leadStory.featuredImage) || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=1200&q=80',
+    hasVideo: Boolean(dynamicData.leadStory.featuredVideo),
     category: dynamicData.leadStory.category.toUpperCase(),
     timeAgo: formatTimeAgo(dynamicData.leadStory.publishedAt || dynamicData.leadStory.createdAt),
     readTime: { en: `${dynamicData.leadStory.readTimeMinutes || 3} min read`, hi: `${dynamicData.leadStory.readTimeMinutes || 3} मिनट पढ़ें` }
@@ -142,7 +145,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ dynamicData, allArticl
   const subLeads = (dynamicData.subLeads || []).map(sub => ({
     id: sub.slug || sub.id,
     title: stripHtml(sub.title),
-    imageUrl: sub.featuredImage || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=600',
+    imageUrl: resolveMediaUrl(sub.featuredImage) || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=600',
+    hasVideo: Boolean(sub.featuredVideo),
     category: sub.category.toUpperCase(),
     timeAgo: formatTimeAgo(sub.publishedAt || sub.createdAt),
     readTime: { en: `${sub.readTimeMinutes || 3} min read`, hi: `${sub.readTimeMinutes || 3} मिनट पढ़ें` }
@@ -200,6 +204,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ dynamicData, allArticl
     id: string;
     title: string | { en?: string; hi?: string };
     imageUrl: string;
+    hasVideo: boolean;
     category: string;
     timeAgo: ReturnType<typeof formatTimeAgo>;
     readTime: { en: string; hi: string };
@@ -220,7 +225,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ dynamicData, allArticl
     mobileSubLeads.push({
       id: art.slug || art.id,
       title: stripHtml(art.title),
-      imageUrl: art.featuredImage || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=600',
+      imageUrl: resolveMediaUrl(art.featuredImage) || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=600',
+      hasVideo: Boolean(art.featuredVideo),
       category: (art.category || 'NEWS').toUpperCase(),
       timeAgo: formatTimeAgo(art.publishedAt || art.createdAt),
       readTime: { en: `${art.readTimeMinutes || 3} min read`, hi: `${art.readTimeMinutes || 3} मिनट पढ़ें` }
@@ -273,7 +279,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ dynamicData, allArticl
           {/* Main 16:9 Lead Feature Story */}
           {leadArticle && (
             <article
-              onClick={() => handleArticleClick(leadArticle.id)}
+              onClick={() => handleArticleClick(leadArticle.hasVideo ? `${leadArticle.id}?play=1` : leadArticle.id)}
               className="bg-white dark:bg-brand-dark-card rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden cursor-pointer transition-all group"
             >
               <div className="aspect-[16/9] bg-slate-900 overflow-hidden relative">
@@ -285,6 +291,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ dynamicData, allArticl
                 <span className="absolute top-3.5 left-3.5 bg-jagran-red text-white text-xs font-black px-3 py-1 rounded uppercase">
                   {leadArticle.category}
                 </span>
+                <VideoThumbnailOverlay hasVideo={leadArticle.hasVideo} variant="hero" />
               </div>
 
               <div className="p-5 sm:p-6 space-y-3">
@@ -309,15 +316,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ dynamicData, allArticl
             {subLeads.map((sub) => (
               <article
                 key={sub.id}
-                onClick={() => handleArticleClick(sub.id)}
+                onClick={() => handleArticleClick(sub.hasVideo ? `${sub.id}?play=1` : sub.id)}
                 className="bg-white dark:bg-brand-dark-card rounded-xl border border-slate-200 dark:border-slate-800 p-4 cursor-pointer transition-all group flex space-x-4 items-center"
               >
-                <div className="w-28 sm:w-36 aspect-[16/10] rounded-lg overflow-hidden bg-slate-100 shrink-0">
+                <div className="w-28 sm:w-36 aspect-[16/10] rounded-lg overflow-hidden bg-slate-100 shrink-0 relative">
                   <img
                     src={sub.imageUrl}
                     alt={t(sub.title)}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
+                  <VideoThumbnailOverlay hasVideo={sub.hasVideo} variant="thumb" />
                 </div>
                 <div className="flex-1 min-w-0 space-y-1.5">
                   <span className="text-xs font-black uppercase text-jagran-red block">
@@ -342,16 +350,17 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ dynamicData, allArticl
             {mobileSubLeads.map((sub) => (
               <article
                 key={`mob-${sub.id}`}
-                onClick={() => handleArticleClick(sub.id)}
+                onClick={() => handleArticleClick(sub.hasVideo ? `${sub.id}?play=1` : sub.id)}
                 className="bg-white dark:bg-brand-dark-card rounded-xl border border-slate-200 dark:border-slate-800 p-3 sm:p-4 cursor-pointer transition-all group flex space-x-3.5 sm:space-x-4 items-center shadow-xs"
               >
-                <div className="w-28 sm:w-36 aspect-[16/10] rounded-lg overflow-hidden bg-slate-100 shrink-0">
+                <div className="w-28 sm:w-36 aspect-[16/10] rounded-lg overflow-hidden bg-slate-100 shrink-0 relative">
                   <img
                     src={sub.imageUrl}
                     alt={t(sub.title)}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     loading="lazy"
                   />
+                  <VideoThumbnailOverlay hasVideo={sub.hasVideo} variant="thumb" />
                 </div>
                 <div className="flex-1 min-w-0 space-y-1">
                   <span className="text-[11px] sm:text-xs font-black uppercase text-jagran-red block">

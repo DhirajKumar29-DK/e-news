@@ -17,6 +17,7 @@ import { cleanHtmlToPlainText, stripHtml, formatArticleHtml } from '@/utils/text
 import { categoryService, CategoryData } from '@/services/categoryService';
 import { CategoryManagerModal } from '@/components/admin/CategoryManagerModal';
 import RichTextEditor from '@/components/admin/RichTextEditor';
+import { ArticleCoverVideoField } from '@/components/admin/ArticleCoverVideoField';
 import { getArticleCanonicalUrl } from '@/utils/seoUtils';
 import { normalizeStateSlug } from '@/constants/indianStates';
 import { StateOptionGroups } from '@/components/common/StateOptionGroups';
@@ -65,6 +66,7 @@ function EditArticleContent() {
   const [subHeadline, setSubHeadline] = useState('');
   const [content, setContent] = useState('');
   const [featuredImage, setFeaturedImage] = useState('');
+  const [featuredVideo, setFeaturedVideo] = useState('');
   const [imageCaption, setImageCaption] = useState('');
   const [imageAlt, setImageAlt] = useState('');
   const [authorName, setAuthorName] = useState('News Desk');
@@ -152,6 +154,7 @@ function EditArticleContent() {
           setSubHeadline(stripHtml(data.subHeadline || ''));
           setContent(data.content || '');
           setFeaturedImage(data.featuredImage || '');
+          setFeaturedVideo(data.featuredVideo || '');
           if (data.imageCaption) {
             if (data.imageCaption.includes(' | Alt: ')) {
               const parts = data.imageCaption.split(' | Alt: ');
@@ -263,6 +266,7 @@ function EditArticleContent() {
         subHeadline: cleanedHeadline,
         content: formattedContent,
         featuredImage: featuredImage.trim() || null,
+        featuredVideo: featuredVideo.trim() || null,
         imageCaption: combinedCaption || null,
         authorName: authorName.trim() || 'News Desk',
         bulletPoints: activeBullets,
@@ -664,6 +668,15 @@ function EditArticleContent() {
                     )}
                   </div>
                 )}
+
+                <ArticleCoverVideoField
+                  videoUrl={featuredVideo}
+                  onVideoUrlChange={setFeaturedVideo}
+                  featuredImage={featuredImage}
+                  onFeaturedImageChange={setFeaturedImage}
+                  onError={setErrorMsg}
+                  onSuccess={setSuccessMsg}
+                />
               </div>
 
               {/* 3. Executive Key Highlights (Bullet Points) - Above Rich Text Editor */}

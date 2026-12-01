@@ -13,6 +13,8 @@ import { formatTimeAgo } from '@/utils/timeAgo';
 import { stripHtml, hasHtmlTags, formatArticleHtml } from '@/utils/textUtils';
 import { SITE_URL } from '@/config/env';
 import { getArticleCanonicalUrl } from '@/utils/seoUtils';
+import { ArticleMediaPlayer } from '@/components/common/ArticleMediaPlayer';
+import { resolveMediaUrl } from '@/utils/videoThumbnail';
 import Script from 'next/script';
 
 interface ArticleClientViewProps {
@@ -31,6 +33,14 @@ export default function ArticleClientView({ initialArticle }: ArticleClientViewP
   const [dynamicRelated, setDynamicRelated] = useState<any[]>([]);
   const [sidebarTopNews, setSidebarTopNews] = useState<any[]>([]);
   const [latestVideos, setLatestVideos] = useState<VideoData[]>([]);
+  const [shouldAutoPlay, setShouldAutoPlay] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const paramsObj = new URLSearchParams(window.location.search);
+      setShouldAutoPlay(paramsObj.get('play') === '1');
+    }
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !dynamicArticle) return;
@@ -433,6 +443,7 @@ export default function ArticleClientView({ initialArticle }: ArticleClientViewP
     summary: cleanSummary,
     category: (activeArticle.category || 'NEWS').toUpperCase(),
     imageUrl: activeArticle.featuredImage || '',
+    videoUrl: activeArticle.featuredVideo || '',
     imageCaption: stripHtml(activeArticle.imageCaption || ''),
     author: {
       name: stripHtml(activeArticle.authorName || 'News Desk'),
@@ -593,23 +604,35 @@ export default function ArticleClientView({ initialArticle }: ArticleClientViewP
               </div>
             </header>
 
-            {/* Featured Hero Image & Caption */}
-            {article.imageUrl && (
+            {/* Featured Hero Media (Exclusive Video at Cover spot when present, else Cover Image) */}
+            {(article.videoUrl || article.imageUrl) && (
               <figure className="space-y-1.5">
-                <div className="w-full aspect-[16/9] overflow-hidden bg-slate-900 rounded-none sm:rounded-sm">
-                  <img
-                    src={article.imageUrl}
-                    alt={article.title}
-                    onError={(e) => {
-                      const fig = (e.target as HTMLElement).closest('figure');
-                      if (fig) fig.style.display = 'none';
-                    }}
-                    className="w-full h-full object-cover"
+                {article.videoUrl ? (
+                  <ArticleMediaPlayer
+                    videoUrl={article.videoUrl}
+                    posterUrl={article.imageUrl || null}
+                    title={article.title}
+                    autoPlay={shouldAutoPlay}
+                    className="rounded-none sm:rounded-sm"
                   />
-                </div>
-                <figcaption className="text-xs text-slate-500 dark:text-slate-400 italic break-words">
-                  {article.imageCaption || `${article.title} (Bureau)`}
-                </figcaption>
+                ) : (
+                  <div className="w-full aspect-[16/9] overflow-hidden bg-slate-900 rounded-none sm:rounded-sm">
+                    <img
+                      src={resolveMediaUrl(article.imageUrl)}
+                      alt={article.title}
+                      onError={(e) => {
+                        const fig = (e.target as HTMLElement).closest('figure');
+                        if (fig) fig.style.display = 'none';
+                      }}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                )}
+                {(article.imageCaption || !article.videoUrl) && (
+                  <figcaption className="text-xs text-slate-500 dark:text-slate-400 italic break-words">
+                    {article.imageCaption || `${article.title} (Bureau)`}
+                  </figcaption>
+                )}
               </figure>
             )}
 

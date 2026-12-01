@@ -21,6 +21,7 @@ export interface ArticleData {
   subCategory?: string | null;
   state?: string | null;
   featuredImage?: string | null;
+  featuredVideo?: string | null;
   imageUrl?: string | null;
   imageCaption?: string | null;
   caption?: string | null;
@@ -149,6 +150,9 @@ function sanitizeArticlePayload(data: CreateArticleInput): Record<string, any> {
   if (typeof payload.state !== 'undefined') {
     payload.state = payload.state ? String(payload.state).trim() : null;
   }
+  if (typeof payload.featuredVideo !== 'undefined') {
+    payload.featuredVideo = payload.featuredVideo ? String(payload.featuredVideo).trim() : null;
+  }
   if (typeof payload.metaTitle !== 'undefined') {
     payload.metaTitle = payload.metaTitle ? String(payload.metaTitle).trim() : null;
   }
@@ -171,6 +175,34 @@ function sanitizeArticlePayload(data: CreateArticleInput): Record<string, any> {
     payload.sendPushNotification = Boolean(payload.sendPushNotification);
   }
   return payload;
+}
+
+async function uploadArticleMedia(
+  endpoint: string,
+  fieldName: string,
+  file: File,
+  fallbackErr: string
+): Promise<Record<string, any>> {
+  const formData = new FormData();
+  formData.append(fieldName, file);
+
+  let token = typeof window !== 'undefined' ? localStorage.getItem('reporter_token') : null;
+  if (!token && typeof window !== 'undefined') {
+    token = localStorage.getItem('admin_token');
+  }
+
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || API_BASE_URL;
+  const res = await fetch(`${apiUrl}${endpoint}`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: formData
+  });
+
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.message || fallbackErr);
+  }
+  return data.data;
 }
 
 export const articleService = {
@@ -281,26 +313,14 @@ export const articleService = {
 
   // 9. Upload Image File from computer (supports both admin and reporter tokens)
   async uploadImage(file: File): Promise<string> {
-    const formData = new FormData();
-    formData.append('image', file);
+    const uploaded = await uploadArticleMedia('/articles/upload', 'image', file, 'Image upload failed');
+    return uploaded.imageUrl;
+  },
 
-    let token = typeof window !== 'undefined' ? localStorage.getItem('reporter_token') : null;
-    if (!token && typeof window !== 'undefined') {
-      token = localStorage.getItem('admin_token');
-    }
-
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || API_BASE_URL;
-    const res = await fetch(`${apiUrl}/articles/upload`, {
-      method: 'POST',
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-      body: formData
-    });
-
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.message || 'Image upload failed');
-    }
-    return data.data.imageUrl;
+  // 9b. Upload Exclusive Short Video Clip from computer/phone (MP4, WebM, MOV)
+  async uploadVideo(file: File): Promise<string> {
+    const uploaded = await uploadArticleMedia('/articles/upload-video', 'video', file, 'Video upload failed');
+    return uploaded.videoUrl;
   },
 
   // 10. Lightweight Fetch for Real-Time Likes Count (bypasses browser cache without altering viewsCount)

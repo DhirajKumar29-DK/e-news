@@ -13,6 +13,7 @@ import { useReporterAuth } from '@/context/ReporterAuthContext';
 import { articleService, ArticleData } from '@/services/articleService';
 import { categoryService, CategoryData } from '@/services/categoryService';
 import RichTextEditor from '@/components/admin/RichTextEditor';
+import { ArticleCoverVideoField } from '@/components/admin/ArticleCoverVideoField';
 import { normalizeStateSlug } from '@/constants/indianStates';
 import { StateOptionGroups } from '@/components/common/StateOptionGroups';
 import { TypingLanguage } from '@/utils/hindiTransliterate';
@@ -53,6 +54,7 @@ function EditArticleContent() {
   const [subCategory, setSubCategory] = useState('');
   const [articleState, setArticleState] = useState('');
   const [featuredImage, setFeaturedImage] = useState('');
+  const [featuredVideo, setFeaturedVideo] = useState('');
   const [imageCaption, setImageCaption] = useState('');
   const [bulletPoints, setBulletPoints] = useState<string[]>(['', '', '']);
   const [tags, setTags] = useState('');
@@ -100,6 +102,7 @@ function EditArticleContent() {
           setSubCategory(art.subCategory || '');
           setArticleState(normalizeStateSlug(art.state) || '');
           setFeaturedImage(art.featuredImage || '');
+          setFeaturedVideo(art.featuredVideo || '');
           setImageCaption(art.imageCaption || '');
           setTags(art.tags || '');
 
@@ -168,6 +171,7 @@ function EditArticleContent() {
         subCategory: subCategory.trim() || null,
         state: articleState || null,
         featuredImage: featuredImage || null,
+        featuredVideo: featuredVideo.trim() || null,
         imageCaption: imageCaption.trim() || null,
         bulletPoints: activeBullets.length > 0 ? activeBullets : null,
         tags: tags.trim() || null,
@@ -444,6 +448,15 @@ function EditArticleContent() {
               className="w-full px-3.5 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all mt-2 disabled:opacity-75"
             />
           )}
+
+          <ArticleCoverVideoField
+            videoUrl={featuredVideo}
+            onVideoUrlChange={setFeaturedVideo}
+            featuredImage={featuredImage}
+            onFeaturedImageChange={setFeaturedImage}
+            disabled={isPublished}
+            onError={msg => setErrorMsg(msg || null)}
+          />
         </div>
 
         {/* Key Story Highlights (Bullet Points) - Above Rich Text Editor */}

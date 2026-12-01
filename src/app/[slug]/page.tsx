@@ -12,6 +12,8 @@ import VideosPage from '@/app/videos/page';
 import { formatTimeAgo } from '@/utils/timeAgo';
 import { stripHtml } from '@/utils/textUtils';
 import { SITE_URL } from '@/config/env';
+import { VideoThumbnailOverlay } from '@/components/common/VideoThumbnailOverlay';
+import { resolveMediaUrl } from '@/utils/videoThumbnail';
 import NotFound from '@/app/not-found';
 
 export default function CategoryPage() {
@@ -81,7 +83,8 @@ export default function CategoryPage() {
       id: a.slug || a.id,
       title: { en: cleanTitle, hi: cleanTitle },
       summary: { en: cleanSum, hi: cleanSum },
-      imageUrl: a.featuredImage || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=800&q=80',
+      imageUrl: resolveMediaUrl(a.featuredImage) || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=800&q=80',
+      hasVideo: Boolean(a.featuredVideo),
       category: (a.category || 'LATEST').toUpperCase(),
       subCategory: a.subCategory || '',
       publishedAt: a.publishedAt || a.createdAt,
@@ -403,7 +406,7 @@ export default function CategoryPage() {
                 {/* Primary Category Lead Article */}
                 {leadArticle && (
                   <article
-                    onClick={() => router.push(`/article/${leadArticle.id}`)}
+                    onClick={() => router.push(`/article/${leadArticle.hasVideo ? `${leadArticle.id}?play=1` : leadArticle.id}`)}
                     className="w-full min-w-0 max-w-full bg-white dark:bg-brand-dark-card rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm hover:shadow-md cursor-pointer transition-all group"
                   >
                     <div className="aspect-[16/9] bg-slate-900 overflow-hidden relative">
@@ -418,6 +421,7 @@ export default function CategoryPage() {
                       <span className="absolute top-3 left-3 bg-jagran-red text-white text-xs font-bold px-3 py-1 rounded shadow uppercase tracking-wide">
                         {leadArticle.subCategory || leadArticle.category}
                       </span>
+                      <VideoThumbnailOverlay hasVideo={leadArticle.hasVideo} variant="hero" />
                     </div>
                     <div className="p-4 sm:p-6 space-y-2.5 sm:space-y-3">
                       <h2 className="text-base sm:text-2xl font-black text-slate-900 dark:text-white group-hover:text-jagran-red transition-colors leading-snug sm:leading-tight font-serif break-words">
@@ -459,11 +463,11 @@ export default function CategoryPage() {
                   {feedArticles.map((art) => (
                     <article
                       key={art.id}
-                      onClick={() => router.push(`/article/${art.id}`)}
+                      onClick={() => router.push(`/article/${art.hasVideo ? `${art.id}?play=1` : art.id}`)}
                       className="bg-white dark:bg-brand-dark-card rounded-xl border border-slate-200 dark:border-slate-800 p-3 sm:p-4 shadow-xs hover:shadow-md cursor-pointer transition-all group flex flex-row items-center gap-3 sm:gap-4"
                     >
                       {/* Left: Thumbnail Image */}
-                      <div className="w-28 h-20 sm:w-44 sm:h-28 rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200/80 dark:border-slate-700">
+                      <div className="w-28 h-20 sm:w-44 sm:h-28 rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200/80 dark:border-slate-700 relative">
                         <img
                           src={art.imageUrl}
                           alt={t(art.title)}
@@ -472,6 +476,7 @@ export default function CategoryPage() {
                           }}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
+                        <VideoThumbnailOverlay hasVideo={art.hasVideo} variant="thumb" />
                       </div>
 
                       {/* Right: Article Details */}

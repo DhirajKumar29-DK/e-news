@@ -16,6 +16,7 @@ import { categoryService, CategoryData } from '@/services/categoryService';
 import { AdSlotType } from '@/services/adService';
 import { formatTimeAgo } from '@/utils/timeAgo';
 import { stripHtml } from '@/utils/textUtils';
+import { resolveMediaUrl } from '@/utils/videoThumbnail';
 import { ChevronUp } from 'lucide-react';
 
 export default function HomeClientView() {
@@ -198,7 +199,8 @@ export default function HomeClientView() {
         category: a.category.toUpperCase(),
         title: stripHtml(a.title),
         summary: stripHtml(a.subHeadline) || stripHtml(a.content).slice(0, 140) + '...',
-        imageUrl: a.featuredImage || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=600',
+        imageUrl: resolveMediaUrl(a.featuredImage) || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=600',
+        hasVideo: Boolean(a.featuredVideo),
         timeAgo: formatTimeAgo(a.publishedAt || a.createdAt),
         readTime: { en: `${a.readTimeMinutes || 3} min read`, hi: `${a.readTimeMinutes || 3} मिनट पढ़ें` }
       }));
@@ -217,7 +219,8 @@ export default function HomeClientView() {
           category: lead.category.toUpperCase(),
           title: stripHtml(lead.title),
           summary: stripHtml(lead.subHeadline) || stripHtml(lead.content).slice(0, 180) + '...',
-          imageUrl: lead.featuredImage || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=600',
+          imageUrl: resolveMediaUrl(lead.featuredImage) || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=600',
+          hasVideo: Boolean(lead.featuredVideo),
           timeAgo: formatTimeAgo(lead.publishedAt || lead.createdAt),
           readTime: { en: `${lead.readTimeMinutes || 3} min read`, hi: `${lead.readTimeMinutes || 3} मिनट पढ़ें` }
         },
@@ -225,7 +228,8 @@ export default function HomeClientView() {
           id: r.slug || r.id,
           category: r.category.toUpperCase(),
           title: stripHtml(r.title),
-          imageUrl: r.featuredImage || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=600',
+          imageUrl: resolveMediaUrl(r.featuredImage) || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=600',
+          hasVideo: Boolean(r.featuredVideo),
           timeAgo: formatTimeAgo(r.publishedAt || r.createdAt),
           readTime: { en: `${r.readTimeMinutes || 3} min read`, hi: `${r.readTimeMinutes || 3} मिनट पढ़ें` }
         }))
