@@ -61,7 +61,15 @@ function CreateArticleContent() {
   const [featuredVideo, setFeaturedVideo] = useState('');
   const [imageCaption, setImageCaption] = useState('');
   const [imageAlt, setImageAlt] = useState('');
-  const [authorName, setAuthorName] = useState(user?.name || 'News Desk');
+  const [authorName, setAuthorName] = useState('News Desk');
+  const hasSyncedAuthorRef = React.useRef(false);
+
+  useEffect(() => {
+    if (!hasSyncedAuthorRef.current && user?.name) {
+      hasSyncedAuthorRef.current = true;
+      setAuthorName((prev) => (prev === 'News Desk' ? user.name : prev));
+    }
+  }, [user?.name]);
   const [tags, setTags] = useState('');
   const [previewTab, setPreviewTab] = useState<'google' | 'social'>('google');
   const [isIndexed, setIsIndexed] = useState(true);
