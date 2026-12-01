@@ -98,15 +98,11 @@ function ReporterAuthForm() {
 
   const noNoticeRef = React.useRef<HTMLDivElement>(null);
 
-  // Auto-redirect to Home when user selects "No" on reporter question
+  // Smoothly reveal the rejection notice when user selects "No" (no automatic redirect)
   useEffect(() => {
     if (isReporterAnswer !== 'no') return;
     noNoticeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    const timer = setTimeout(() => {
-      router.push('/');
-    }, 1500);
-    return () => clearTimeout(timer);
-  }, [isReporterAnswer, router]);
+  }, [isReporterAnswer]);
 
   // Countdown timer for OTP resend
   useEffect(() => {
@@ -1494,16 +1490,13 @@ function ReporterAuthForm() {
                     </p>
                   </div>
 
-                  <div className="pt-1 space-y-2">
-                    <p className="text-[11px] font-bold text-slate-500 animate-pulse">
-                      Redirecting to Home page...
-                    </p>
+                  <div className="pt-1">
                     <Link
                       href="/"
                       className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-sm transition-all flex items-center justify-center space-x-1.5"
                     >
                       <Home className="w-3.5 h-3.5" />
-                      <span>Go to Home Page Now</span>
+                      <span>Back to Home</span>
                     </Link>
                   </div>
                 </div>
