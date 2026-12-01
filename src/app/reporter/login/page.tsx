@@ -573,7 +573,7 @@ function ReporterAuthForm() {
                   <span>Official Accreditation is 100% Free</span>
                 </div>
                 <p className="text-[11px] text-rose-700 leading-relaxed">
-                  No fee is ever charged to become an accredited reporter on e-News. If anyone asks you for money, please inform our team immediately.
+                  No fee is ever charged to become an accredited reporter on Vartiq. If anyone asks you for money, please inform our team immediately.
                 </p>
                 <a
                   href="tel:+918985025794"
@@ -1441,7 +1441,7 @@ function ReporterAuthForm() {
                   <span>Fraud Alert: Accreditation is 100% Free</span>
                 </p>
                 <p className="text-[11px] text-rose-700 leading-relaxed">
-                  No fee is charged to become an accredited reporter on e-News. If anyone asks you for money, please report it immediately.
+                  No fee is charged to become an accredited reporter on Vartiq. If anyone asks you for money, please report it immediately.
                 </p>
               </div>
 
@@ -1480,7 +1480,7 @@ function ReporterAuthForm() {
                       Thank you for providing the information
                     </h3>
                     <p className="text-xs text-slate-600 max-w-sm mx-auto leading-relaxed">
-                      The e-News reporter accreditation program is strictly for active journalists and field reporters. You can still contribute to your community by reading, discussing, and sharing verified local news.
+                      The Vartiq reporter accreditation program is strictly for active journalists and field reporters. You can still contribute to your community by reading, discussing, and sharing verified local news.
                     </p>
                   </div>
 
@@ -1490,7 +1490,7 @@ function ReporterAuthForm() {
                       <span>Notice: Free Reporter Access</span>
                     </p>
                     <p className="text-[11px] text-rose-700 leading-relaxed">
-                      No fee is charged to become a reporter on e-News. If anyone asks you for money, please report it immediately.
+                      No fee is charged to become a reporter on Vartiq. If anyone asks you for money, please report it immediately.
                     </p>
                   </div>
 

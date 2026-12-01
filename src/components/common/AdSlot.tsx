@@ -115,7 +115,7 @@ export const AdSlot: React.FC<AdSlotProps> = ({ slot, className = '' }) => {
         .map(q => `• ${q.label}: ${leadAnswers[q.id] || 'N/A'}`)
         .join('\n');
       
-      const message = `नमस्ते! मैंने e-News पर आपका विज्ञापन "${ad.title}" देखा और यह पूछताछ भेजी है:\n\n${answersText}`;
+      const message = `नमस्ते! मैंने Vartiq पर आपका विज्ञापन "${ad.title}" देखा और यह पूछताछ भेजी है:\n\n${answersText}`;
       const waUrl = `https://wa.me/91${waNum}?text=${encodeURIComponent(message)}`;
       
       window.open(waUrl, '_blank');

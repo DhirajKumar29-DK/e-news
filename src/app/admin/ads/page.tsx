@@ -2616,7 +2616,7 @@ function AdStudioContent() {
                   {selectedOrder.advertiserPhone && (
                     <div className="pt-2 flex items-center space-x-2">
                       <a
-                        href={`https://wa.me/91${selectedOrder.advertiserPhone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${selectedOrder.advertiserName || ''}, regarding your advertisement "${selectedOrder.title}" on e-News:`)}`}
+                        href={`https://wa.me/91${selectedOrder.advertiserPhone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${selectedOrder.advertiserName || ''}, regarding your advertisement "${selectedOrder.title}" on Vartiq:`)}`}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-colors"
