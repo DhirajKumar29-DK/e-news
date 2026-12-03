@@ -7,7 +7,7 @@ import {
   Undo2, Redo2, RemoveFormatting,
   Maximize2, Minimize2, X, Heading2, Heading3, Pilcrow,
   Palette, Highlighter, ChevronDown, Check,
-  Search, Globe, FileText, ExternalLink, Loader2
+  Search, Globe, FileText, ExternalLink, Loader2, PieChart
 } from 'lucide-react';
 import { articleService, ArticleData } from '@/services/articleService';
 import { TypingLanguage } from '@/utils/hindiTransliterate';
@@ -22,6 +22,11 @@ import {
   TypingLanguageToggle,
   readStoredTypingLanguage
 } from '@/components/common/TypingLanguageToggle';
+import { InsertVisualModal } from '@/components/admin/InsertVisualModal';
+import {
+  ArticleVisualConfig,
+  parseVisualConfigFromElement
+} from '@/utils/articleVisualBuilder';
 
 const COLOR_PALETTE = [
   { name: 'Dark Slate', value: '#0f172a' },
@@ -67,6 +72,9 @@ export default function RichTextEditor({
   const lastContentRef = useRef(value || '');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isTweetModalOpen, setIsTweetModalOpen] = useState(false);
+  const [isVisualModalOpen, setIsVisualModalOpen] = useState(false);
+  const [editingVisualConfig, setEditingVisualConfig] = useState<ArticleVisualConfig | null>(null);
+  const editingVisualElRef = useRef<HTMLElement | null>(null);
   const [tweetInput, setTweetInput] = useState('');
   const [isColorPickerOpen, setIsColorPickerOpen] = useState(false);
   const [isHighlightPickerOpen, setIsHighlightPickerOpen] = useState(false);
@@ -530,6 +538,27 @@ export default function RichTextEditor({
   };
 
   const handleEditorClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const clickedEl = e.target as HTMLElement;
+    const actionBtn = clickedEl.closest('[data-vartiq-action]') as HTMLElement | null;
+    if (actionBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const card = actionBtn.closest('.vartiq-visual-card') as HTMLElement | null;
+      const action = actionBtn.getAttribute('data-vartiq-action');
+      if (card && action === 'remove') {
+        card.remove();
+        handleInput();
+        return;
+      }
+      if (card && action === 'edit') {
+        const parsed = parseVisualConfigFromElement(card);
+        editingVisualElRef.current = card;
+        setEditingVisualConfig(parsed);
+        setIsVisualModalOpen(true);
+        return;
+      }
+    }
+
     const target = e.currentTarget;
     const sel = window.getSelection();
 
@@ -805,6 +834,93 @@ export default function RichTextEditor({
     handleInput();
     setIsTweetModalOpen(false);
     setTweetInput('');
+  };
+
+  const handleOpenVisualModal = () => {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      savedRangeRef.current = sel.getRangeAt(0).cloneRange();
+    } else {
+      savedRangeRef.current = null;
+    }
+    editingVisualElRef.current = null;
+    setEditingVisualConfig(null);
+    setIsVisualModalOpen(true);
+  };
+
+  const handleConfirmVisual = (html: string) => {
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML = html.trim();
+    const visualNode = wrapper.firstElementChild as HTMLElement | null;
+    if (!visualNode) {
+      setIsVisualModalOpen(false);
+      return;
+    }
+
+    if (editingVisualElRef.current && editingVisualElRef.current.isConnected) {
+      editingVisualElRef.current.replaceWith(visualNode);
+      editingVisualElRef.current = null;
+      setEditingVisualConfig(null);
+      handleInput();
+      setIsVisualModalOpen(false);
+      return;
+    }
+
+    const target = getTarget();
+    if (!target) {
+      setIsVisualModalOpen(false);
+      return;
+    }
+
+    target.focus();
+    const sel = window.getSelection();
+    if (sel && savedRangeRef.current) {
+      try {
+        sel.removeAllRanges();
+        sel.addRange(savedRangeRef.current);
+      } catch {}
+    }
+
+    const trailing = document.createElement('p');
+    trailing.innerHTML = '<br>';
+
+    let block: HTMLElement | null = null;
+    if (sel && sel.rangeCount > 0) {
+      let cur: Node | null = sel.getRangeAt(0).startContainer;
+      while (cur && cur.parentNode !== target) {
+        cur = cur.parentNode;
+      }
+      if (cur && cur.parentNode === target && cur.nodeType === Node.ELEMENT_NODE) {
+        block = cur as HTMLElement;
+      }
+    }
+
+    if (block) {
+      if (
+        block.tagName === 'P' &&
+        (block.textContent || '').trim() === '' &&
+        !block.querySelector('img, svg, table, blockquote')
+      ) {
+        block.replaceWith(visualNode, trailing);
+      } else {
+        block.after(visualNode, trailing);
+      }
+    } else {
+      target.appendChild(visualNode);
+      target.appendChild(trailing);
+    }
+
+    if (sel) {
+      const nextRange = document.createRange();
+      nextRange.setStart(trailing, 0);
+      nextRange.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(nextRange);
+      savedRangeRef.current = nextRange.cloneRange();
+    }
+
+    handleInput();
+    setIsVisualModalOpen(false);
   };
 
   const handleUnlink = () => {
@@ -1128,6 +1244,17 @@ export default function RichTextEditor({
           <span className="font-serif font-black text-xs leading-none">𝕏</span>
           <span className="text-[11px]">Tweet</span>
         </button>
+
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={handleOpenVisualModal}
+          className="h-7 px-2 rounded flex items-center space-x-1 text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/90 transition-colors cursor-pointer"
+          title="Insert Pie Chart, Bar Chart, or Data Table at Cursor"
+        >
+          <PieChart className="w-3.5 h-3.5 text-amber-700" />
+          <span className="text-[11px]">Chart / Table</span>
+        </button>
       </div>
 
       <div className="h-5 w-[1px] bg-slate-200 mx-1 hidden sm:block" />
@@ -1227,7 +1354,7 @@ export default function RichTextEditor({
             onKeyDown={handleEditorKeyDown}
             data-placeholder={placeholder}
             style={{ caretColor: '#0f172a', userSelect: 'text', WebkitUserSelect: 'text' }}
-            className="min-h-[220px] max-h-[460px] overflow-y-auto p-4 outline-none text-slate-800 text-sm leading-[1.75] cursor-text select-text caret-slate-900 selection:bg-red-100 selection:text-red-900
+            className="vartiq-editor-surface min-h-[220px] max-h-[460px] overflow-y-auto p-4 outline-none text-slate-800 text-sm leading-[1.75] cursor-text select-text caret-slate-900 selection:bg-red-100 selection:text-red-900
               empty:before:content-[attr(data-placeholder)] empty:before:absolute empty:before:top-4 empty:before:left-4 empty:before:text-slate-400 empty:before:pointer-events-none empty:before:select-none
               [&>h2]:text-xl [&>h2]:font-black [&>h2]:font-serif [&>h2]:leading-[1.45] [&>h2]:text-slate-900 [&>h2]:mt-4 [&>h2]:mb-2 [&>h2]:border-b [&>h2]:border-slate-100 [&>h2]:pb-1
               [&>h3]:text-base [&>h3]:font-bold [&>h3]:font-serif [&>h3]:leading-[1.45] [&>h3]:text-slate-900 [&>h3]:mt-3 [&>h3]:mb-1.5
@@ -1316,7 +1443,7 @@ export default function RichTextEditor({
                   onKeyDown={handleEditorKeyDown}
                   data-placeholder={placeholder}
                   style={{ caretColor: '#0f172a', userSelect: 'text', WebkitUserSelect: 'text' }}
-                  className="min-h-[460px] outline-none text-slate-800 text-base leading-[1.75] cursor-text select-text caret-slate-900 selection:bg-red-100 selection:text-red-900
+                  className="vartiq-editor-surface min-h-[460px] outline-none text-slate-800 text-base leading-[1.75] cursor-text select-text caret-slate-900 selection:bg-red-100 selection:text-red-900
                     empty:before:content-[attr(data-placeholder)] empty:before:absolute empty:before:top-8 empty:before:left-8 empty:before:text-slate-400 empty:before:pointer-events-none empty:before:select-none
                     [&>h2]:text-2xl [&>h2]:font-black [&>h2]:font-serif [&>h2]:leading-[1.45] [&>h2]:text-slate-900 [&>h2]:mt-6 [&>h2]:mb-3 [&>h2]:border-b [&>h2]:border-slate-100 [&>h2]:pb-1.5
                     [&>h3]:text-lg [&>h3]:font-bold [&>h3]:font-serif [&>h3]:leading-[1.45] [&>h3]:text-slate-900 [&>h3]:mt-4 [&>h3]:mb-2
@@ -1599,6 +1726,20 @@ export default function RichTextEditor({
           </div>
         </div>
       )}
+
+      <InsertVisualModal
+        isOpen={isVisualModalOpen}
+        initialConfig={editingVisualConfig}
+        isEditing={Boolean(editingVisualConfig)}
+        typingLang={activeTypingLang}
+        onTypingLangChange={handleTypingLangChange}
+        onClose={() => {
+          editingVisualElRef.current = null;
+          setEditingVisualConfig(null);
+          setIsVisualModalOpen(false);
+        }}
+        onConfirm={(html) => handleConfirmVisual(html)}
+      />
     </>
   );
 }
