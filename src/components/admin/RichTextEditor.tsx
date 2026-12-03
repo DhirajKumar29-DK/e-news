@@ -10,13 +10,14 @@ import {
   Search, Globe, FileText, ExternalLink, Loader2
 } from 'lucide-react';
 import { articleService, ArticleData } from '@/services/articleService';
+import { TypingLanguage } from '@/utils/hindiTransliterate';
 import {
-  COMMIT_DELIMITERS,
-  TypingLanguage,
-  extractLatinWordBeforeCaret,
-  fetchHindiSuggestions,
-  getCachedHindiSuggestions
-} from '@/utils/hindiTransliterate';
+  INITIAL_PHONETIC_STATE,
+  PHONETIC_PRINTABLE_KEY_RE,
+  PhoneticState,
+  inferPhoneticStateFromText,
+  stepPhoneticHindi
+} from '@/utils/phoneticHindi';
 import {
   TypingLanguageToggle,
   readStoredTypingLanguage
@@ -92,35 +93,21 @@ export default function RichTextEditor({
     [onTypingLangChange]
   );
 
-  const [editorSuggestions, setEditorSuggestions] = useState<string[]>([]);
-  const [editorSugIndex, setEditorSugIndex] = useState(0);
-  const [editorActiveWord, setEditorActiveWord] = useState<{
-    node: Text;
-    word: string;
-    start: number;
-    end: number;
-  } | null>(null);
-  const editorDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const editorQueryVerRef = useRef(0);
+  const phoneticStateRef = useRef<PhoneticState>(INITIAL_PHONETIC_STATE);
+  const lastEditorCaretRef = useRef<{ node: Text; offset: number } | null>(null);
+  const backspacePendingRef = useRef(false);
+  const unidentifiedKeyRef = useRef(false);
 
-  const clearEditorSuggestions = useCallback(() => {
-    if (editorDebounceRef.current) clearTimeout(editorDebounceRef.current);
-    setEditorSuggestions([]);
-    setEditorSugIndex(0);
-    setEditorActiveWord(null);
+  const resetEditorPhoneticState = useCallback(() => {
+    phoneticStateRef.current = INITIAL_PHONETIC_STATE;
+    lastEditorCaretRef.current = null;
   }, []);
 
   useEffect(() => {
     if (activeTypingLang === 'en') {
-      clearEditorSuggestions();
+      resetEditorPhoneticState();
     }
-  }, [activeTypingLang, clearEditorSuggestions]);
-
-  useEffect(() => {
-    return () => {
-      if (editorDebounceRef.current) clearTimeout(editorDebounceRef.current);
-    };
-  }, []);
+  }, [activeTypingLang, resetEditorPhoneticState]);
 
   // Link Modal States (SEO Linking Engine)
   const [isLinkModalOpen, setIsLinkModalOpen] = useState(false);
@@ -224,69 +211,72 @@ export default function RichTextEditor({
     }
   };
 
-  const replaceEditorWord = useCallback(
-    (node: Text, start: number, end: number, replacement: string, appendSpace: boolean) => {
-      if (!node.isConnected) return;
-      const suffix = appendSpace ? ' ' : '';
-      const replaceLen = Math.max(0, end - start);
-      node.replaceData(start, replaceLen, replacement + suffix);
-      const sel = window.getSelection();
-      if (sel) {
-        const range = document.createRange();
-        const nextPos = start + replacement.length + suffix.length;
-        range.setStart(node, Math.min(nextPos, node.data.length));
-        range.collapse(true);
-        sel.removeAllRanges();
-        sel.addRange(range);
-        savedRangeRef.current = range.cloneRange();
+  const ensureCaretTextNode = (range: Range): { node: Text; offset: number } | null => {
+    if (range.startContainer.nodeType === Node.TEXT_NODE) {
+      return { node: range.startContainer as Text, offset: range.startOffset };
+    }
+    const container = range.startContainer;
+    if (range.startOffset > 0) {
+      const prevChild = container.childNodes[range.startOffset - 1];
+      if (prevChild && prevChild.nodeType === Node.TEXT_NODE) {
+        const t = prevChild as Text;
+        return { node: t, offset: t.data.length };
       }
-      clearEditorSuggestions();
-      handleInput();
-    },
-    [clearEditorSuggestions]
-  );
+    }
+    if (
+      container.nodeName === 'P' &&
+      container.childNodes.length === 1 &&
+      container.firstChild?.nodeName === 'BR'
+    ) {
+      container.removeChild(container.firstChild);
+    }
+    const newNode = document.createTextNode('');
+    range.insertNode(newNode);
+    return { node: newNode, offset: 0 };
+  };
 
-  const refreshEditorSuggestions = useCallback(() => {
-    if (activeTypingLang !== 'hi' || typeof window === 'undefined') {
-      clearEditorSuggestions();
-      return;
-    }
-    const target = getTarget();
-    const sel = window.getSelection();
-    if (!target || !sel || !sel.isCollapsed || sel.rangeCount === 0) {
-      clearEditorSuggestions();
-      return;
-    }
-    const range = sel.getRangeAt(0);
-    if (!target.contains(range.startContainer) || range.startContainer.nodeType !== Node.TEXT_NODE) {
-      clearEditorSuggestions();
-      return;
-    }
-    const textNode = range.startContainer as Text;
-    const wordInfo = extractLatinWordBeforeCaret(textNode.data, range.startOffset);
-    if (!wordInfo) {
-      clearEditorSuggestions();
-      return;
+  const applyPhoneticKeyToTextNode = (
+    textNode: Text,
+    caretOffset: number,
+    key: string,
+    sel: Selection,
+    stripTrailingTypedChar: boolean = false
+  ): boolean => {
+    if (stripTrailingTypedChar && caretOffset >= 1) {
+      textNode.deleteData(caretOffset - 1, 1);
+      caretOffset -= 1;
     }
 
-    setEditorActiveWord({ node: textNode, ...wordInfo });
+    const beforeText = textNode.data.slice(0, caretOffset);
+    const isContinuous =
+      lastEditorCaretRef.current &&
+      lastEditorCaretRef.current.node === textNode &&
+      lastEditorCaretRef.current.offset === caretOffset;
+    const activeState = isContinuous
+      ? phoneticStateRef.current
+      : inferPhoneticStateFromText(beforeText);
 
-    const cached = getCachedHindiSuggestions(wordInfo.word);
-    if (cached) {
-      setEditorSuggestions(cached);
-      setEditorSugIndex(0);
-      return;
+    const { nextBefore, nextState, handled } = stepPhoneticHindi(beforeText, key, activeState);
+    if (!handled) return false;
+
+    let prefixLen = 0;
+    const minLen = Math.min(beforeText.length, nextBefore.length);
+    while (prefixLen < minLen && beforeText[prefixLen] === nextBefore[prefixLen]) {
+      prefixLen++;
     }
+    textNode.replaceData(prefixLen, beforeText.length - prefixLen, nextBefore.slice(prefixLen));
 
-    if (editorDebounceRef.current) clearTimeout(editorDebounceRef.current);
-    const ver = ++editorQueryVerRef.current;
-    editorDebounceRef.current = setTimeout(async () => {
-      const cands = await fetchHindiSuggestions(wordInfo.word);
-      if (editorQueryVerRef.current !== ver) return;
-      setEditorSuggestions(cands);
-      setEditorSugIndex(0);
-    }, 90);
-  }, [activeTypingLang, clearEditorSuggestions, getTarget]);
+    const nextOffset = nextBefore.length;
+    const nextRange = document.createRange();
+    nextRange.setStart(textNode, Math.min(nextOffset, textNode.data.length));
+    nextRange.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(nextRange);
+    savedRangeRef.current = nextRange.cloneRange();
+    phoneticStateRef.current = nextState;
+    lastEditorCaretRef.current = { node: textNode, offset: nextOffset };
+    return true;
+  };
 
   const handleEditorKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -296,111 +286,84 @@ export default function RichTextEditor({
         return;
       }
 
-      if (activeTypingLang !== 'hi' || e.ctrlKey || e.metaKey || e.altKey) {
+      if (activeTypingLang !== 'hi' || e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing) {
         return;
       }
 
-      if (editorSuggestions.length > 0 && editorActiveWord) {
-        if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          setEditorSugIndex((prev) => (prev + 1) % editorSuggestions.length);
-          return;
-        }
-        if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          setEditorSugIndex((prev) => (prev - 1 + editorSuggestions.length) % editorSuggestions.length);
-          return;
-        }
-        if (e.key === 'Tab') {
-          e.preventDefault();
-          replaceEditorWord(
-            editorActiveWord.node,
-            editorActiveWord.start,
-            editorActiveWord.end,
-            editorSuggestions[editorSugIndex] || editorActiveWord.word,
-            true
-          );
-          return;
-        }
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          clearEditorSuggestions();
-          return;
-        }
+      if (e.key === 'Unidentified' || e.key === 'Process') {
+        unidentifiedKeyRef.current = true;
+        return;
       }
 
-      const isDelimiter = e.key === 'Enter' || (e.key.length === 1 && COMMIT_DELIMITERS.has(e.key));
-      if (!isDelimiter) return;
+      if (e.key === 'Backspace') {
+        backspacePendingRef.current = true;
+        return;
+      }
+
+      if (!PHONETIC_PRINTABLE_KEY_RE.test(e.key)) {
+        if (
+          e.key.length === 1 ||
+          ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Enter'].includes(e.key)
+        ) {
+          resetEditorPhoneticState();
+        }
+        return;
+      }
 
       const target = getTarget();
       const sel = window.getSelection();
-      if (!target || !sel || !sel.isCollapsed || sel.rangeCount === 0) return;
+      if (!target || !sel || sel.rangeCount === 0) return;
       const range = sel.getRangeAt(0);
-      if (!target.contains(range.startContainer) || range.startContainer.nodeType !== Node.TEXT_NODE) {
-        return;
+      if (!target.contains(range.startContainer)) return;
+
+      e.preventDefault();
+      if (!range.collapsed) {
+        range.deleteContents();
+        resetEditorPhoneticState();
       }
 
-      const textNode = range.startContainer as Text;
-      const wordInfo = extractLatinWordBeforeCaret(textNode.data, range.startOffset);
-      if (!wordInfo) return;
+      const caretTarget = ensureCaretTextNode(range);
+      if (!caretTarget) return;
 
-      const { word, start, end } = wordInfo;
-      const activePicked =
-        editorActiveWord?.word.toLowerCase() === word.toLowerCase() && editorSuggestions[editorSugIndex]
-          ? editorSuggestions[editorSugIndex]
-          : null;
-      const cached = getCachedHindiSuggestions(word);
-      const instantPick = activePicked || (cached && cached[0]) || null;
-
-      if (instantPick) {
-        // Synchronously swap Latin word with Hindi right before browser inserts Space/Enter/Punctuation
-        textNode.replaceData(start, end - start, instantPick);
-        const nextRange = document.createRange();
-        nextRange.setStart(textNode, start + instantPick.length);
-        nextRange.collapse(true);
-        sel.removeAllRanges();
-        sel.addRange(nextRange);
-        savedRangeRef.current = nextRange.cloneRange();
-        clearEditorSuggestions();
-        return;
-      }
-
-      // Fast-typing async fallback: let keystroke land, then replace exact word range
-      clearEditorSuggestions();
-      fetchHindiSuggestions(word).then((cands) => {
-        const picked = cands[0];
-        if (!picked || picked === word || !textNode.isConnected) return;
-        if (textNode.data.slice(start, end) !== word) return;
-        const curSel = window.getSelection();
-        const wasAtNode = curSel && curSel.rangeCount > 0 && curSel.getRangeAt(0).startContainer === textNode;
-        const curOffset = wasAtNode ? curSel!.getRangeAt(0).startOffset : start + picked.length;
-        textNode.replaceData(start, word.length, picked);
-        if (wasAtNode && curSel) {
-          const restored = document.createRange();
-          const adjOffset = Math.max(start + picked.length, curOffset + (picked.length - word.length));
-          restored.setStart(textNode, Math.min(adjOffset, textNode.data.length));
-          restored.collapse(true);
-          curSel.removeAllRanges();
-          curSel.addRange(restored);
-        }
+      if (applyPhoneticKeyToTextNode(caretTarget.node, caretTarget.offset, e.key, sel)) {
         handleInput();
-      });
+      }
     },
-    [
-      activeTypingLang,
-      editorSuggestions,
-      editorActiveWord,
-      editorSugIndex,
-      clearEditorSuggestions,
-      getTarget,
-      replaceEditorWord
-    ]
+    [activeTypingLang, getTarget, resetEditorPhoneticState]
   );
 
-  const handleEditorInput = useCallback(() => {
+  const handleEditorInput = () => {
+    if (backspacePendingRef.current) {
+      backspacePendingRef.current = false;
+      const sel = window.getSelection();
+      if (sel && sel.isCollapsed && sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0);
+        if (range.startContainer.nodeType === Node.TEXT_NODE) {
+          const textNode = range.startContainer as Text;
+          phoneticStateRef.current = inferPhoneticStateFromText(
+            textNode.data.slice(0, range.startOffset)
+          );
+          lastEditorCaretRef.current = { node: textNode, offset: range.startOffset };
+        } else {
+          resetEditorPhoneticState();
+        }
+      }
+    } else if (unidentifiedKeyRef.current && activeTypingLang === 'hi') {
+      unidentifiedKeyRef.current = false;
+      const sel = window.getSelection();
+      if (sel && sel.isCollapsed && sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0);
+        if (range.startContainer.nodeType === Node.TEXT_NODE && range.startOffset >= 1) {
+          const textNode = range.startContainer as Text;
+          const typedChar = textNode.data[range.startOffset - 1];
+          if (PHONETIC_PRINTABLE_KEY_RE.test(typedChar)) {
+            applyPhoneticKeyToTextNode(textNode, range.startOffset, typedChar, sel, true);
+          }
+        }
+      }
+    }
     handleInput();
-    refreshEditorSuggestions();
-  }, [refreshEditorSuggestions]);
+  };
 
   const saveCurrentSelection = useCallback(() => {
     if (typeof window === 'undefined') return;
@@ -476,6 +439,7 @@ export default function RichTextEditor({
   };
 
   const handleBlur = (e: React.FocusEvent<HTMLDivElement>) => {
+    resetEditorPhoneticState();
     const target = e.currentTarget;
     if (target.innerHTML === '<p><br></p>' || target.innerHTML === '<br>') {
       target.innerHTML = '';
@@ -1221,40 +1185,6 @@ export default function RichTextEditor({
         </button>
       </div>
     </div>
-
-    {activeTypingLang === 'hi' && editorSuggestions.length > 0 && editorActiveWord && (
-      <div className="flex flex-wrap items-center gap-1.5 px-3 py-1.5 bg-red-50/70 border-b border-red-100 text-xs">
-        <span className="text-[10px] font-black uppercase tracking-wider text-red-700 select-none">
-          हिन्दी:
-        </span>
-        {editorSuggestions.map((item, idx) => (
-          <button
-            key={`${item}-${idx}`}
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              replaceEditorWord(
-                editorActiveWord.node,
-                editorActiveWord.start,
-                editorActiveWord.end,
-                item,
-                true
-              );
-            }}
-            className={`px-2 py-0.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
-              idx === editorSugIndex
-                ? 'bg-red-600 text-white shadow-2xs'
-                : 'bg-white hover:bg-slate-100 text-slate-800 border border-red-200'
-            }`}
-          >
-            {item}
-          </button>
-        ))}
-        <span className="text-[10px] text-slate-500 ml-auto hidden sm:inline">
-          Space = चुनें • Ctrl+M = EN
-        </span>
-      </div>
-    )}
     </>
   );
 
