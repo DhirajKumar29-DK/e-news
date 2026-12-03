@@ -11,13 +11,13 @@ import {
 } from 'lucide-react';
 import { articleService, ArticleData } from '@/services/articleService';
 import { TypingLanguage } from '@/utils/hindiTransliterate';
+import { INITIAL_PHONETIC_STATE, PhoneticState } from '@/utils/phoneticHindi';
 import {
-  INITIAL_PHONETIC_STATE,
-  PHONETIC_PRINTABLE_KEY_RE,
-  PhoneticState,
-  inferPhoneticStateFromText,
-  stepPhoneticHindi
-} from '@/utils/phoneticHindi';
+  inferHindiTypingState,
+  isHindiTypingActive,
+  isHindiTypingKey,
+  stepHindiTyping
+} from '@/utils/hindiTypingMode';
 import {
   TypingLanguageToggle,
   readStoredTypingLanguage
@@ -104,9 +104,7 @@ export default function RichTextEditor({
   }, []);
 
   useEffect(() => {
-    if (activeTypingLang === 'en') {
-      resetEditorPhoneticState();
-    }
+    resetEditorPhoneticState();
   }, [activeTypingLang, resetEditorPhoneticState]);
 
   // Link Modal States (SEO Linking Engine)
@@ -254,9 +252,14 @@ export default function RichTextEditor({
       lastEditorCaretRef.current.offset === caretOffset;
     const activeState = isContinuous
       ? phoneticStateRef.current
-      : inferPhoneticStateFromText(beforeText);
+      : inferHindiTypingState(activeTypingLang, beforeText);
 
-    const { nextBefore, nextState, handled } = stepPhoneticHindi(beforeText, key, activeState);
+    const { nextBefore, nextState, handled } = stepHindiTyping(
+      activeTypingLang,
+      beforeText,
+      key,
+      activeState
+    );
     if (!handled) return false;
 
     let prefixLen = 0;
@@ -286,7 +289,13 @@ export default function RichTextEditor({
         return;
       }
 
-      if (activeTypingLang !== 'hi' || e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing) {
+      if (
+        !isHindiTypingActive(activeTypingLang) ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        e.nativeEvent.isComposing
+      ) {
         return;
       }
 
@@ -300,7 +309,7 @@ export default function RichTextEditor({
         return;
       }
 
-      if (!PHONETIC_PRINTABLE_KEY_RE.test(e.key)) {
+      if (!isHindiTypingKey(activeTypingLang, e.key)) {
         if (
           e.key.length === 1 ||
           ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Enter'].includes(e.key)
@@ -340,7 +349,8 @@ export default function RichTextEditor({
         const range = sel.getRangeAt(0);
         if (range.startContainer.nodeType === Node.TEXT_NODE) {
           const textNode = range.startContainer as Text;
-          phoneticStateRef.current = inferPhoneticStateFromText(
+          phoneticStateRef.current = inferHindiTypingState(
+            activeTypingLang,
             textNode.data.slice(0, range.startOffset)
           );
           lastEditorCaretRef.current = { node: textNode, offset: range.startOffset };
@@ -348,7 +358,7 @@ export default function RichTextEditor({
           resetEditorPhoneticState();
         }
       }
-    } else if (unidentifiedKeyRef.current && activeTypingLang === 'hi') {
+    } else if (unidentifiedKeyRef.current && isHindiTypingActive(activeTypingLang)) {
       unidentifiedKeyRef.current = false;
       const sel = window.getSelection();
       if (sel && sel.isCollapsed && sel.rangeCount > 0) {
@@ -356,7 +366,7 @@ export default function RichTextEditor({
         if (range.startContainer.nodeType === Node.TEXT_NODE && range.startOffset >= 1) {
           const textNode = range.startContainer as Text;
           const typedChar = textNode.data[range.startOffset - 1];
-          if (PHONETIC_PRINTABLE_KEY_RE.test(typedChar)) {
+          if (isHindiTypingKey(activeTypingLang, typedChar)) {
             applyPhoneticKeyToTextNode(textNode, range.startOffset, typedChar, sel, true);
           }
         }

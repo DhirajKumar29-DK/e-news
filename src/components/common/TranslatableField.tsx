@@ -2,19 +2,19 @@
 
 import React, { useCallback, useEffect, useRef } from 'react';
 import { TypingLanguage } from '@/utils/hindiTransliterate';
+import { INITIAL_PHONETIC_STATE, PhoneticState } from '@/utils/phoneticHindi';
 import {
-  INITIAL_PHONETIC_STATE,
-  PHONETIC_PRINTABLE_KEY_RE,
-  PhoneticState,
-  inferPhoneticStateFromText,
-  stepPhoneticHindi
-} from '@/utils/phoneticHindi';
+  inferHindiTypingState,
+  isHindiTypingActive,
+  isHindiTypingKey,
+  stepHindiTyping
+} from '@/utils/hindiTypingMode';
 
 /**
- * Shared instant-phonetic hook for `<input>` and `<textarea>` fields.
- * Converts every English phonetic keystroke into Devanagari immediately at the caret.
+ * Shared real-time Hindi Unicode hook for `<input>` and `<textarea>` fields.
+ * Converts keystrokes immediately at the caret using Phonetic or Remington GAIL layout.
  */
-function usePhoneticFieldTyping<
+function useHindiFieldTyping<
   El extends HTMLInputElement | HTMLTextAreaElement
 >(
   value: string,
@@ -30,10 +30,8 @@ function usePhoneticFieldTyping<
   const backspacePendingRef = useRef(false);
 
   useEffect(() => {
-    if (typingLang === 'en') {
-      phoneticStateRef.current = INITIAL_PHONETIC_STATE;
-      lastCaretRef.current = -1;
-    }
+    phoneticStateRef.current = INITIAL_PHONETIC_STATE;
+    lastCaretRef.current = -1;
   }, [typingLang]);
 
   const scheduleCaretRestore = useCallback((pos: number) => {
@@ -50,7 +48,13 @@ function usePhoneticFieldTyping<
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<El>) => {
-      if (typingLang !== 'hi' || e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing) {
+      if (
+        !isHindiTypingActive(typingLang) ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        e.nativeEvent.isComposing
+      ) {
         return;
       }
 
@@ -59,7 +63,7 @@ function usePhoneticFieldTyping<
         return;
       }
 
-      if (!PHONETIC_PRINTABLE_KEY_RE.test(e.key)) {
+      if (!isHindiTypingKey(typingLang, e.key)) {
         if (e.key.length === 1 || ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter'].includes(e.key)) {
           phoneticStateRef.current = INITIAL_PHONETIC_STATE;
           lastCaretRef.current = -1;
@@ -75,13 +79,17 @@ function usePhoneticFieldTyping<
       const before = currentVal.slice(0, selStart);
       const after = currentVal.slice(selEnd);
 
-      // Re-sync context if user clicked elsewhere or replaced highlighted text
       const activeState =
         selStart !== selEnd || selStart !== lastCaretRef.current
-          ? inferPhoneticStateFromText(before)
+          ? inferHindiTypingState(typingLang, before)
           : phoneticStateRef.current;
 
-      const { nextBefore, nextState, handled } = stepPhoneticHindi(before, e.key, activeState);
+      const { nextBefore, nextState, handled } = stepHindiTyping(
+        typingLang,
+        before,
+        e.key,
+        activeState
+      );
       if (!handled) return;
 
       const nextVal = nextBefore + after;
@@ -105,25 +113,30 @@ function usePhoneticFieldTyping<
       if (backspacePendingRef.current) {
         backspacePendingRef.current = false;
         latestValueRef.current = nextVal;
-        phoneticStateRef.current = inferPhoneticStateFromText(nextVal.slice(0, caret));
+        phoneticStateRef.current = inferHindiTypingState(typingLang, nextVal.slice(0, caret));
         lastCaretRef.current = caret;
         emitValue(nextVal);
         return;
       }
 
-      // Mobile virtual keyboard fallback (keydown sends 'Unidentified' on Android Gboard)
+      // Mobile virtual keyboard fallback (keydown sends 'Unidentified' on Android)
       const lenDelta = nextVal.length - prevVal.length;
-      if (typingLang === 'hi' && lenDelta === 1 && caret >= 1) {
+      if (isHindiTypingActive(typingLang) && lenDelta === 1 && caret >= 1) {
         const typedChar = nextVal[caret - 1];
-        if (PHONETIC_PRINTABLE_KEY_RE.test(typedChar)) {
+        if (isHindiTypingKey(typingLang, typedChar)) {
           const before = nextVal.slice(0, caret - 1);
           const after = nextVal.slice(caret);
           const activeState =
             caret - 1 !== lastCaretRef.current
-              ? inferPhoneticStateFromText(before)
+              ? inferHindiTypingState(typingLang, before)
               : phoneticStateRef.current;
 
-          const { nextBefore, nextState, handled } = stepPhoneticHindi(before, typedChar, activeState);
+          const { nextBefore, nextState, handled } = stepHindiTyping(
+            typingLang,
+            before,
+            typedChar,
+            activeState
+          );
           if (handled) {
             const fixedVal = nextBefore + after;
             const nextCaret = nextBefore.length;
@@ -182,30 +195,26 @@ export const TranslatableInput: React.FC<TranslatableInputProps> = ({
   ...rest
 }) => {
   const { elRef, handleKeyDown, handleChange, handleBlur } =
-    usePhoneticFieldTyping<HTMLInputElement>(value, typingLang, onValueChange);
+    useHindiFieldTyping<HTMLInputElement>(value, typingLang, onValueChange);
 
-  const inputEl = (
-    <input
-      {...rest}
-      ref={elRef}
-      value={value}
-      onChange={handleChange}
-      onKeyDown={(e) => {
-        handleKeyDown(e);
-        onKeyDown?.(e);
-      }}
-      onBlur={(e) => {
-        handleBlur();
-        onBlur?.(e);
-      }}
-    />
+  return (
+    <div className={`relative w-full ${wrapperClassName}`}>
+      <input
+        {...rest}
+        ref={elRef}
+        value={value}
+        onChange={handleChange}
+        onKeyDown={(e) => {
+          handleKeyDown(e);
+          onKeyDown?.(e);
+        }}
+        onBlur={(e) => {
+          handleBlur();
+          onBlur?.(e);
+        }}
+      />
+    </div>
   );
-
-  if (wrapperClassName) {
-    return <div className={`relative w-full ${wrapperClassName}`}>{inputEl}</div>;
-  }
-
-  return <div className="relative w-full">{inputEl}</div>;
 };
 
 export type TranslatableTextareaProps = Omit<
@@ -224,7 +233,7 @@ export const TranslatableTextarea: React.FC<TranslatableTextareaProps> = ({
   ...rest
 }) => {
   const { elRef, handleKeyDown, handleChange, handleBlur } =
-    usePhoneticFieldTyping<HTMLTextAreaElement>(value, typingLang, onValueChange);
+    useHindiFieldTyping<HTMLTextAreaElement>(value, typingLang, onValueChange);
 
   return (
     <div className={`relative w-full ${wrapperClassName}`}>

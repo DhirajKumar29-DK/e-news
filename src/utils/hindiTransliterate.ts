@@ -1,8 +1,9 @@
 import { API_BASE_URL } from '@/config/env';
 
-export type TypingLanguage = 'en' | 'hi';
+export type TypingLanguage = 'en' | 'phonetic' | 'remington';
 
 export const TYPING_LANG_STORAGE_KEY = 'vartiq_typing_lang';
+export const LAST_HINDI_MODE_STORAGE_KEY = 'vartiq_last_hindi_mode';
 
 const MAX_CLIENT_CACHE = 2000;
 const clientCache = new Map<string, string[]>();
