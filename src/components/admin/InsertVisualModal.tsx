@@ -164,7 +164,7 @@ export const InsertVisualModal: React.FC<InsertVisualModalProps> = ({
       className="fixed inset-0 z-[130] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 animate-in fade-in duration-150"
       onMouseDown={(e) => e.stopPropagation()}
     >
-      <div className="bg-white w-full max-w-5xl max-h-[92vh] rounded-2xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden">
+      <div className="bg-white w-full max-w-6xl max-h-[92vh] rounded-2xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-b border-slate-200 bg-slate-50 shrink-0">
           <div className="flex items-center space-x-2.5">
@@ -202,7 +202,7 @@ export const InsertVisualModal: React.FC<InsertVisualModalProps> = ({
         <div className="flex-1 overflow-y-auto p-4 sm:p-5">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* LEFT: Builder Controls */}
-            <div className="lg:col-span-7 space-y-4">
+            <div className="lg:col-span-6 space-y-4">
               {errorMsg && (
                 <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-red-700">
                   {errorMsg}
@@ -467,7 +467,7 @@ export const InsertVisualModal: React.FC<InsertVisualModalProps> = ({
             </div>
 
             {/* RIGHT: Live Preview */}
-            <div className="lg:col-span-5 flex flex-col space-y-2">
+            <div className="lg:col-span-6 flex flex-col space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-black uppercase tracking-wider text-slate-600">
                   Live Reader Preview

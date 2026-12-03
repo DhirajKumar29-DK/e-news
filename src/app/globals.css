@@ -378,6 +378,8 @@ font[style] {
 
 /* Embedded Article Infographics (Pie Chart, Bar Chart, Data Table) */
 .vartiq-visual-card {
+  container-type: inline-size;
+  container-name: vartiq-card;
   margin: 1.5rem 0;
   border-radius: 1rem;
   border: 1px solid #e2e8f0;
@@ -394,7 +396,7 @@ font[style] {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.875rem 1.125rem;
+  padding: 0.7rem 1rem;
   background-color: #f8fafc;
   border-bottom: 1px solid #e2e8f0;
 }
@@ -477,7 +479,7 @@ font[style] {
   align-items: center;
 }
 
-@media (min-width: 640px) {
+@container vartiq-card (min-width: 500px) {
   .vartiq-visual-split {
     grid-template-columns: 185px minmax(0, 1fr);
   }
@@ -550,10 +552,12 @@ font[style] {
 
 .vartiq-visual-legend-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.45rem 0.65rem;
+  column-gap: 0.75rem;
+  row-gap: 0.25rem;
+  padding: 0.5rem 0.75rem;
   border-radius: 0.6rem;
   background-color: #f8fafc;
   border: 1px solid #f1f5f9;
@@ -564,18 +568,24 @@ font[style] {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  flex: 1 1 135px;
   min-width: 0;
 }
 
 .vartiq-visual-card .vartiq-visual-legend-label {
   font-weight: 700;
   color: #1e293b;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 
 .vartiq-visual-card .vartiq-visual-legend-val {
   font-weight: 800;
   color: #0f172a;
   white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 0.8rem;
 }
 
 .vartiq-visual-bars {
@@ -592,9 +602,11 @@ font[style] {
 
 .vartiq-visual-bar-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  column-gap: 0.75rem;
+  row-gap: 0.2rem;
   font-size: 0.82rem;
 }
 
@@ -604,12 +616,18 @@ font[style] {
   gap: 0.45rem;
   font-weight: 700;
   color: #1e293b;
+  flex: 1 1 140px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 
 .vartiq-visual-card .vartiq-visual-bar-val {
   font-weight: 800;
   color: #0f172a;
   white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .vartiq-visual-card .vartiq-visual-bar-pct {
