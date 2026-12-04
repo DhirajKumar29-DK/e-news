@@ -248,7 +248,7 @@ export const InsertVisualModal: React.FC<InsertVisualModalProps> = ({
                     typingLang={typingLang}
                     value={config.title}
                     onValueChange={(val) => setConfig((prev) => ({ ...prev, title: val }))}
-                    placeholder="e.g. Delimitation Bill Voting Breakup"
+                    placeholder="e.g. Election Results / Budget / Poll"
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500"
                   />
                 </div>
@@ -262,7 +262,7 @@ export const InsertVisualModal: React.FC<InsertVisualModalProps> = ({
                     typingLang={typingLang}
                     value={config.unit}
                     onValueChange={(val) => setConfig((prev) => ({ ...prev, unit: val }))}
-                    placeholder="e.g. Votes / Seats"
+                    placeholder="e.g. Seats / Votes / Cr"
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500"
                   />
                 </div>
@@ -312,7 +312,7 @@ export const InsertVisualModal: React.FC<InsertVisualModalProps> = ({
                         onValueChange={(val) =>
                           setConfig((prev) => ({ ...prev, valueColumnLabel: val }))
                         }
-                        placeholder="Votes / Count"
+                        placeholder="e.g. Value / Count"
                         className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800"
                       />
                     </div>
@@ -327,7 +327,7 @@ export const InsertVisualModal: React.FC<InsertVisualModalProps> = ({
                             typingLang={typingLang}
                             value={colName}
                             onValueChange={(val) => handleUpdateExtraColHeader(cIdx, val)}
-                            placeholder="e.g. Alliance / Notes"
+                            placeholder="e.g. Party / Remarks"
                             className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800"
                           />
                         </div>
@@ -349,7 +349,7 @@ export const InsertVisualModal: React.FC<InsertVisualModalProps> = ({
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="text-[11px] font-black uppercase tracking-wider text-slate-600">
-                    2. Data Rows (Label, Count & Color)
+                    2. Data Rows (Label, Value &amp; Color)
                   </label>
                   <button
                     type="button"
@@ -375,7 +375,7 @@ export const InsertVisualModal: React.FC<InsertVisualModalProps> = ({
                             typingLang={typingLang}
                             value={row.label}
                             onValueChange={(val) => updateRow(rIdx, { label: val })}
-                            placeholder={`Row ${rIdx + 1} label (e.g. Gov / Opposition)`}
+                            placeholder={`Row ${rIdx + 1} label`}
                             className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:border-red-500"
                           />
                         </div>
@@ -387,7 +387,7 @@ export const InsertVisualModal: React.FC<InsertVisualModalProps> = ({
                             inputMode="decimal"
                             value={row.value}
                             onChange={(e) => updateRow(rIdx, { value: e.target.value })}
-                            placeholder="Count"
+                            placeholder="0"
                             className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-red-500"
                           />
                         </div>
@@ -484,8 +484,16 @@ export const InsertVisualModal: React.FC<InsertVisualModalProps> = ({
                     dangerouslySetInnerHTML={{ __html: previewHtml }}
                   />
                 ) : (
-                  <div className="text-xs text-slate-400 font-semibold py-12 text-center">
-                    Add row labels and counts to preview your Chart / Table
+                  <div className="flex flex-col items-center justify-center text-center py-14 px-4 space-y-2">
+                    <div className="w-11 h-11 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-slate-400 shadow-2xs">
+                      <PieChart className="w-5 h-5" />
+                    </div>
+                    <p className="text-xs font-bold text-slate-600">
+                      Blank Chart / Table Ready
+                    </p>
+                    <p className="text-[11px] text-slate-400 max-w-xs">
+                      Enter your row labels and numbers on the left to see the live preview here.
+                    </p>
                   </div>
                 )}
               </div>

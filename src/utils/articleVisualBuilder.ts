@@ -39,15 +39,14 @@ export function createDefaultVisualConfig(): ArticleVisualConfig {
   return {
     mode: 'pie_table',
     title: '',
-    unit: 'Votes',
-    valueColumnLabel: 'Votes / Count',
+    unit: '',
+    valueColumnLabel: '',
     extraColumnLabels: [],
     showPercentage: true,
     note: '',
     rows: [
-      { id: 'r1', label: 'Government / Support', value: '312', color: '#16a34a', extraCells: [] },
-      { id: 'r2', label: 'Opposition / Against', value: '148', color: '#dc2626', extraCells: [] },
-      { id: 'r3', label: 'Absent / Abstained', value: '83', color: '#64748b', extraCells: [] }
+      { id: 'r1', label: '', value: '', color: '#16a34a', extraCells: [] },
+      { id: 'r2', label: '', value: '', color: '#dc2626', extraCells: [] }
     ]
   };
 }
@@ -234,7 +233,7 @@ function buildBarChartHtml(
 
 function buildTableHtml(config: ArticleVisualConfig, slices: ComputedSlice[], total: number): string {
   const extraCols = (config.extraColumnLabels || []).map((c) => c.trim()).filter(Boolean);
-  const valHeader = escapeVisualHtml(config.valueColumnLabel.trim() || (config.unit.trim() || 'Count'));
+  const valHeader = escapeVisualHtml(config.valueColumnLabel.trim() || (config.unit.trim() || 'Value'));
 
   const headers = [
     `<th>Category</th>`,
@@ -333,18 +332,30 @@ export function buildArticleVisualHtml(
     </div>
   `.trim();
 
+  const hasExtraColumns = (config.extraColumnLabels || []).some((c) => c.trim().length > 0);
   let bodyHtml = '';
   if (showPie && showTable) {
-    bodyHtml = `
-      <div class="vartiq-visual-split">
-        <div class="vartiq-visual-chart-col">
-          ${buildPieChartSvg(slices, total, config.unit)}
-        </div>
-        <div class="vartiq-visual-table-col">
+    if (hasExtraColumns) {
+      bodyHtml = `
+        <div class="vartiq-visual-stack">
+          <div class="vartiq-visual-chart-col">
+            ${buildPieChartSvg(slices, total, config.unit)}
+          </div>
           ${buildTableHtml(config, slices, total)}
         </div>
-      </div>
-    `.trim();
+      `.trim();
+    } else {
+      bodyHtml = `
+        <div class="vartiq-visual-split vartiq-visual-split--table">
+          <div class="vartiq-visual-chart-col">
+            ${buildPieChartSvg(slices, total, config.unit)}
+          </div>
+          <div class="vartiq-visual-table-col">
+            ${buildTableHtml(config, slices, total)}
+          </div>
+        </div>
+      `.trim();
+    }
   } else if (showPie) {
     bodyHtml = `
       <div class="vartiq-visual-split">
@@ -391,7 +402,7 @@ export function parseVisualConfigFromElement(el: Element): ArticleVisualConfig |
       mode: parsed.mode || 'pie_table',
       title: String(parsed.title || ''),
       unit: String(parsed.unit || ''),
-      valueColumnLabel: String(parsed.valueColumnLabel || 'Votes / Count'),
+      valueColumnLabel: String(parsed.valueColumnLabel ?? ''),
       extraColumnLabels: Array.isArray(parsed.extraColumnLabels)
         ? parsed.extraColumnLabels.map(String)
         : [],
