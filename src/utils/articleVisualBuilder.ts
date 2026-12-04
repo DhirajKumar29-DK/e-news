@@ -303,27 +303,17 @@ export function buildArticleVisualHtml(
   const showBar = mode === 'bar' || mode === 'bar_table';
   const showTable = mode === 'table' || mode === 'pie_table' || mode === 'bar_table';
 
-  const modeBadge =
-    mode === 'pie'
-      ? 'PIE CHART'
-      : mode === 'bar'
-        ? 'BAR CHART'
-        : mode === 'table'
-          ? 'DATA TABLE'
-          : mode === 'pie_table'
-            ? 'CHART & TABLE'
-            : 'BAR & TABLE';
-
   const titleText = config.title.trim();
   const noteText = config.note.trim();
+  const hasActions = options?.includeEditorAttr !== false;
 
-  const headerHtml = `
-    <div class="vartiq-visual-header">
-      <div class="vartiq-visual-header-left">
-        <span class="vartiq-visual-badge">${modeBadge}</span>
-        ${titleText ? `<div class="vartiq-visual-title">${escapeVisualHtml(titleText)}</div>` : ''}
-      </div>
-      ${options?.includeEditorAttr !== false ? `
+  const headerHtml =
+    !titleText && !hasActions
+      ? ''
+      : `
+    <div class="vartiq-visual-header${!titleText ? ' vartiq-visual-header--actions-only' : ''}">
+      ${titleText ? `<div class="vartiq-visual-header-left"><div class="vartiq-visual-title">${escapeVisualHtml(titleText)}</div></div>` : '<div></div>'}
+      ${hasActions ? `
         <div class="vartiq-visual-actions">
           <button type="button" data-vartiq-action="edit" class="vartiq-visual-edit" title="Edit Chart / Table">Edit</button>
           <button type="button" data-vartiq-action="remove" class="vartiq-visual-remove" title="Remove Chart / Table">Remove</button>

@@ -401,6 +401,18 @@ font[style] {
   border-bottom: 1px solid #e2e8f0;
 }
 
+.vartiq-visual-header--actions-only {
+  display: none;
+}
+
+.vartiq-editor-surface .vartiq-visual-header--actions-only {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.45rem 0.75rem 0;
+  background-color: transparent;
+  border-bottom: none;
+}
+
 .vartiq-visual-header-left {
   display: flex;
   flex-wrap: wrap;
