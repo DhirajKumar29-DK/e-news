@@ -24,7 +24,7 @@ export const API_BASE_URL: string = (
  * 1. NEXT_PUBLIC_SITE_URL if configured (e.g. https://yourcustomdomain.com)
  * 2. VERCEL_PROJECT_PRODUCTION_URL or VERCEL_URL provided automatically by Vercel
  * 3. Client-side browser origin
- * 4. Production fallback: https://e-news-ebon.vercel.app
+ * 4. Production fallback: https://news.aiwcrm.in
  * 5. Localhost fallback: http://localhost:3000
  */
 export function getSiteUrl(): string {

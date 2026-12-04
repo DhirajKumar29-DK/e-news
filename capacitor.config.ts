@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: 'Vartiq News',
   webDir: 'out',
   server: {
-    url: 'https://e-news-ebon.vercel.app',
+    url: 'https://news.aiwcrm.in',
     cleartext: true,
     androidScheme: 'https'
   },
