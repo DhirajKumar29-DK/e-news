@@ -96,3 +96,18 @@ export function cleanHtmlToPlainText(raw: string | null | undefined): string {
     .trim();
 }
 
+/**
+ * Returns a clean card summary preferring subHeadline/summary and safely falling back to content.
+ */
+export function getArticleSummary(
+  article: { subHeadline?: string | null; summary?: string | null; content?: string | null } | null | undefined,
+  maxLength = 160
+): string {
+  if (!article) return '';
+  const direct = stripHtml(article.subHeadline) || stripHtml(article.summary);
+  if (direct) return direct;
+  const excerpt = stripHtml(article.content);
+  if (!excerpt) return '';
+  return excerpt.length > maxLength ? `${excerpt.slice(0, maxLength)}...` : excerpt;
+}
+

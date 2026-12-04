@@ -435,7 +435,7 @@ export default function ArticleClientView({ initialArticle }: ArticleClientViewP
   }
 
   // Pure Dynamic Article Representation
-  const cleanSummary = stripHtml(activeArticle.subHeadline) || stripHtml(activeArticle.content.replace(/<blockquote[\s\S]*?<\/blockquote>/gi, '').replace(/<div class="twitter-tweet-container"[\s\S]*?<\/div>/gi, '')).slice(0, 180) + '...';
+  const cleanSummary = stripHtml(activeArticle.subHeadline) || stripHtml((activeArticle.content || '').replace(/<blockquote[\s\S]*?<\/blockquote>/gi, '').replace(/<div class="twitter-tweet-container"[\s\S]*?<\/div>/gi, '')).slice(0, 180) + '...';
 
   const article = {
     id: activeArticle.slug || activeArticle.id,
@@ -454,7 +454,7 @@ export default function ArticleClientView({ initialArticle }: ArticleClientViewP
     readTime: `${activeArticle.readTimeMinutes || 3} min read`,
     viewsCount: activeArticle.viewsCount,
     likesCount: likes,
-    rawContent: activeArticle.content
+    rawContent: activeArticle.content || ''
   };
 
   // Highlights list - Only show if manually entered by editor / reporter

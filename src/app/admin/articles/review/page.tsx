@@ -868,7 +868,7 @@ function AdminReviewQueueContent() {
               {/* Formatted Body */}
               <div
                 className="prose prose-sm max-w-none text-slate-800 leading-relaxed pt-2"
-                dangerouslySetInnerHTML={{ __html: activeArticle.content }}
+                dangerouslySetInnerHTML={{ __html: activeArticle.content || '' }}
               />
             </div>
 

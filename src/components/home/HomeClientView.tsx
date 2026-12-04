@@ -15,18 +15,83 @@ import { articleService, HomeArticlesResponse, ArticleData } from '@/services/ar
 import { categoryService, CategoryData } from '@/services/categoryService';
 import { AdSlotType } from '@/services/adService';
 import { formatTimeAgo } from '@/utils/timeAgo';
-import { stripHtml } from '@/utils/textUtils';
+import { stripHtml, getArticleSummary } from '@/utils/textUtils';
 import { resolveMediaUrl } from '@/utils/videoThumbnail';
 import { ChevronUp } from 'lucide-react';
 
-export default function HomeClientView() {
+interface HomeClientViewProps {
+  initialHomeData?: HomeArticlesResponse | null;
+  initialCategories?: CategoryData[];
+}
+
+function buildHomeArticleIndex(hData: HomeArticlesResponse | null) {
+  const map: Record<string, ArticleData[]> = {};
+  const list: ArticleData[] = [];
+  if (!hData) return { map, list };
+
+  const seenIds = new Set<string>();
+  const pushArticle = (art?: ArticleData | null) => {
+    if (!art || !(art.id || art.slug)) return;
+    const uid = String(art.id || art.slug);
+    if (!seenIds.has(uid)) {
+      seenIds.add(uid);
+      list.push(art);
+    }
+    const rawKey = String(art.category || '').toLowerCase().trim();
+    if (!rawKey) return;
+    if (!map[rawKey]) map[rawKey] = [];
+    if (!map[rawKey].some((existing) => String(existing.id || existing.slug) === uid)) {
+      map[rawKey].push(art);
+    }
+  };
+
+  (hData.recentArticles || []).forEach(pushArticle);
+  Object.values(hData.categories || {}).forEach((arr) => {
+    if (Array.isArray(arr)) arr.forEach(pushArticle);
+  });
+  pushArticle(hData.leadStory);
+  (hData.subLeads || []).forEach(pushArticle);
+  (hData.trending || []).forEach(pushArticle);
+  (hData.quickHighlights || []).forEach(pushArticle);
+
+  const byDateDesc = (a: ArticleData, b: ArticleData) =>
+    new Date(b.publishedAt || b.createdAt).getTime() - new Date(a.publishedAt || a.createdAt).getTime();
+
+  Object.keys(map).forEach((cat) => {
+    map[cat].sort(byDateDesc);
+  });
+  list.sort(byDateDesc);
+
+  const mergeAliasPair = (k1: string, k2: string) => {
+    if (!map[k1] && !map[k2]) return;
+    const dedup = new Map<string, ArticleData>();
+    [...(map[k1] || []), ...(map[k2] || [])].forEach((art) => {
+      const uid = String(art.id || art.slug);
+      if (!dedup.has(uid)) dedup.set(uid, art);
+    });
+    const combined = Array.from(dedup.values()).sort(byDateDesc);
+    map[k1] = combined;
+    map[k2] = combined;
+  };
+
+  mergeAliasPair('india', 'national');
+  mergeAliasPair('world', 'global');
+
+  return { map, list };
+}
+
+export default function HomeClientView({
+  initialHomeData = null,
+  initialCategories = []
+}: HomeClientViewProps) {
   const router = useRouter();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [homeData, setHomeData] = useState<HomeArticlesResponse | null>(null);
-  const [allArticlesMap, setAllArticlesMap] = useState<Record<string, ArticleData[]>>({});
-  const [allArticlesList, setAllArticlesList] = useState<ArticleData[]>([]);
-  const [categories, setCategories] = useState<CategoryData[]>([]);
+  const [homeData, setHomeData] = useState<HomeArticlesResponse | null>(initialHomeData);
+  const initialIndex = React.useMemo(() => buildHomeArticleIndex(initialHomeData), [initialHomeData]);
+  const [allArticlesMap, setAllArticlesMap] = useState<Record<string, ArticleData[]>>(initialIndex.map);
+  const [allArticlesList, setAllArticlesList] = useState<ArticleData[]>(initialIndex.list);
+  const [categories, setCategories] = useState<CategoryData[]>(initialCategories);
   const [, setTick] = useState(0);
   const [showBackToTop, setShowBackToTop] = useState(false);
 
@@ -48,77 +113,28 @@ export default function HomeClientView() {
   };
 
   useEffect(() => {
-    // 1. Load categories instantly from cache, then refresh from API
-    const cached = categoryService.getCachedCategories();
-    if (cached.length > 0) setCategories(cached);
-    categoryService.getCategories().then(cats => {
-      if (cats.length > 0) setCategories(cats);
-    });
+    // 1. Seed or fetch categories without blocking initial SSR paint
+    if (initialCategories.length > 0) {
+      categoryService.setCache(initialCategories);
+    } else {
+      const cached = categoryService.getCachedCategories();
+      if (cached.length > 0) setCategories(cached);
+      categoryService.getCategories().then(cats => {
+        if (cats.length > 0) setCategories(cats);
+      });
+    }
 
-    // 2. Fetch both home aggregated data and all published articles across pages
-    Promise.all([
-      articleService.getHomeArticles(),
-      articleService.getArticles({ limit: 100, page: 1, status: 'PUBLISHED' })
-    ])
-      .then(async ([hData, firstPageData]) => {
-        setHomeData(hData);
-
-        let allList = firstPageData?.articles || [];
-        if (firstPageData?.pagination && firstPageData.pagination.totalPages > 1) {
-          try {
-            const extraPages = [];
-            for (let p = 2; p <= firstPageData.pagination.totalPages; p++) {
-              extraPages.push(articleService.getArticles({ limit: 100, page: p, status: 'PUBLISHED' }));
-            }
-            const extraResults = await Promise.all(extraPages);
-            extraResults.forEach(res => {
-              if (res?.articles) allList = allList.concat(res.articles);
-            });
-          } catch (e) {
-            console.error('Error fetching additional pages:', e);
-          }
-        }
-
-        const map: Record<string, ArticleData[]> = {};
-        allList.forEach(art => {
-          const rawKey = (art.category || '').toLowerCase().trim();
-          if (!rawKey) return;
-          if (!map[rawKey]) map[rawKey] = [];
-          map[rawKey].push(art);
-        });
-
-        // Always sort each category by publishedAt descending
-        Object.keys(map).forEach(cat => {
-          map[cat].sort((a, b) => {
-            const timeA = new Date(a.publishedAt || a.createdAt).getTime();
-            const timeB = new Date(b.publishedAt || b.createdAt).getTime();
-            return timeB - timeA;
-          });
-        });
-
-        // Merge aliases
-        // 1. india and national
-        if (map['india'] || map['national']) {
-          const combined = [...(map['india'] || []), ...(map['national'] || [])].sort((a, b) =>
-            new Date(b.publishedAt || b.createdAt).getTime() - new Date(a.publishedAt || a.createdAt).getTime()
-          );
-          map['india'] = combined;
-          map['national'] = combined;
-        }
-
-        // 2. world and global
-        if (map['world'] || map['global']) {
-          const combinedWorld = [...(map['world'] || []), ...(map['global'] || [])].sort((a, b) =>
-            new Date(b.publishedAt || b.createdAt).getTime() - new Date(a.publishedAt || a.createdAt).getTime()
-          );
-          map['world'] = combinedWorld;
-          map['global'] = combinedWorld;
-        }
-
-        setAllArticlesMap(map);
-        setAllArticlesList(allList);
-      })
-      .catch(err => console.error('Failed to load home articles:', err));
+    // 2. If SSR data wasn't available at build/request time, fall back to a single home fetch
+    if (!initialHomeData) {
+      articleService.getHomeArticles()
+        .then((hData) => {
+          setHomeData(hData);
+          const idx = buildHomeArticleIndex(hData);
+          setAllArticlesMap(idx.map);
+          setAllArticlesList(idx.list);
+        })
+        .catch(err => console.error('Failed to load home articles:', err));
+    }
 
     // Auto-update relative time stamps every 60 seconds
     const interval = setInterval(() => {
@@ -141,7 +157,7 @@ export default function HomeClientView() {
       clearInterval(interval);
       window.removeEventListener('categories_changed', handleCategoryUpdate);
     };
-  }, []);
+  }, [initialCategories, initialHomeData]);
 
   const handleSelectCategory = (slug: string) => {
     if (slug === 'all') {
@@ -198,7 +214,7 @@ export default function HomeClientView() {
         id: a.slug || a.id,
         category: a.category.toUpperCase(),
         title: stripHtml(a.title),
-        summary: stripHtml(a.subHeadline) || stripHtml(a.content).slice(0, 140) + '...',
+        summary: getArticleSummary(a, 140),
         imageUrl: resolveMediaUrl(a.featuredImage) || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=600',
         hasVideo: Boolean(a.featuredVideo),
         timeAgo: formatTimeAgo(a.publishedAt || a.createdAt),
@@ -218,7 +234,7 @@ export default function HomeClientView() {
           id: lead.slug || lead.id,
           category: lead.category.toUpperCase(),
           title: stripHtml(lead.title),
-          summary: stripHtml(lead.subHeadline) || stripHtml(lead.content).slice(0, 180) + '...',
+          summary: getArticleSummary(lead, 180),
           imageUrl: resolveMediaUrl(lead.featuredImage) || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=600',
           hasVideo: Boolean(lead.featuredVideo),
           timeAgo: formatTimeAgo(lead.publishedAt || lead.createdAt),

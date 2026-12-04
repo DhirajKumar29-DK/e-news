@@ -23,7 +23,7 @@ import {
   normalizeStateSlug
 } from '@/constants/indianStates';
 import { formatTimeAgo } from '@/utils/timeAgo';
-import { stripHtml } from '@/utils/textUtils';
+import { stripHtml, getArticleSummary } from '@/utils/textUtils';
 import { SITE_URL } from '@/config/env';
 import { VideoThumbnailOverlay } from '@/components/common/VideoThumbnailOverlay';
 import { resolveMediaUrl } from '@/utils/videoThumbnail';
@@ -37,9 +37,7 @@ function getDisplayFields(
 ) {
   const slugOrId = article.slug || article.id;
   const cleanTitle = stripHtml(article.title) || 'Untitled';
-  const cleanSummary =
-    stripHtml(article.subHeadline) ||
-    stripHtml(article.content).slice(0, 170) + (article.content ? '...' : '');
+  const cleanSummary = getArticleSummary(article, 170);
   const stateMeta = getStateMeta(article.state);
 
   return {

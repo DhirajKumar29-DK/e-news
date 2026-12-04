@@ -10,7 +10,7 @@ import { categoryService, CategoryData } from '@/services/categoryService';
 import VideosPage from '@/app/videos/page';
 
 import { formatTimeAgo } from '@/utils/timeAgo';
-import { stripHtml } from '@/utils/textUtils';
+import { stripHtml, getArticleSummary } from '@/utils/textUtils';
 import { SITE_URL } from '@/config/env';
 import { VideoThumbnailOverlay } from '@/components/common/VideoThumbnailOverlay';
 import { resolveMediaUrl } from '@/utils/videoThumbnail';
@@ -78,7 +78,7 @@ export default function CategoryPage() {
   // Helper to map backend ArticleData into UI format
   const mapArticle = (a: ArticleData) => {
     const cleanTitle = stripHtml(a.title);
-    const cleanSum = stripHtml(a.subHeadline) || stripHtml(a.content).slice(0, 160) + '...';
+    const cleanSum = getArticleSummary(a, 160);
     return {
       id: a.slug || a.id,
       title: { en: cleanTitle, hi: cleanTitle },

@@ -9,7 +9,7 @@ import { Play, TrendingUp, Video, Clock } from 'lucide-react';
 
 import { HomeArticlesResponse, ArticleData } from '@/services/articleService';
 import { formatTimeAgo } from '@/utils/timeAgo';
-import { stripHtml } from '@/utils/textUtils';
+import { stripHtml, getArticleSummary } from '@/utils/textUtils';
 import { AdSlot } from '@/components/common';
 import { VideoThumbnailOverlay } from '@/components/common/VideoThumbnailOverlay';
 import { resolveMediaUrl } from '@/utils/videoThumbnail';
@@ -133,7 +133,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ dynamicData, allArticl
   const leadArticle = dynamicData.leadStory ? {
     id: dynamicData.leadStory.slug || dynamicData.leadStory.id,
     title: stripHtml(dynamicData.leadStory.title),
-    summary: stripHtml(dynamicData.leadStory.subHeadline) || stripHtml(dynamicData.leadStory.content).slice(0, 160) + '...',
+    summary: getArticleSummary(dynamicData.leadStory, 160),
     imageUrl: resolveMediaUrl(dynamicData.leadStory.featuredImage) || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=1200&q=80',
     hasVideo: Boolean(dynamicData.leadStory.featuredVideo),
     category: dynamicData.leadStory.category.toUpperCase(),

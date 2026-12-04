@@ -16,7 +16,7 @@ export interface ArticleData {
   title: string;
   slug: string;
   subHeadline?: string | null;
-  content: string;
+  content?: string;
   category: string;
   subCategory?: string | null;
   state?: string | null;
@@ -114,6 +114,7 @@ export interface HomeArticlesResponse {
   quickHighlights: ArticleData[];
   trending: ArticleData[];
   categories: Record<string, ArticleData[]>;
+  recentArticles?: ArticleData[];
 }
 
 export interface StateCatalogItem {
