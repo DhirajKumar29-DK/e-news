@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  BarChart3, PieChart, Table2, Layers, Plus, Trash2, X, Check
+  BarChart3, PieChart, Table2, Layers, Plus, Trash2, X, Check, ChevronDown
 } from 'lucide-react';
 import { TypingLanguage } from '@/utils/hindiTransliterate';
 import { TypingLanguageToggle } from '@/components/common/TypingLanguageToggle';
@@ -50,14 +50,20 @@ export const InsertVisualModal: React.FC<InsertVisualModalProps> = ({
 }) => {
   const [config, setConfig] = useState<ArticleVisualConfig>(createDefaultVisualConfig);
   const [errorMsg, setErrorMsg] = useState('');
+  const [showColumnOptions, setShowColumnOptions] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
     setErrorMsg('');
     if (initialConfig) {
       setConfig(JSON.parse(JSON.stringify(initialConfig)));
+      setShowColumnOptions(
+        Boolean(initialConfig.valueColumnLabel?.trim()) ||
+          (initialConfig.extraColumnLabels?.length ?? 0) > 0
+      );
     } else {
       setConfig(createDefaultVisualConfig());
+      setShowColumnOptions(false);
     }
   }, [isOpen, initialConfig]);
 
@@ -248,7 +254,7 @@ export const InsertVisualModal: React.FC<InsertVisualModalProps> = ({
                     typingLang={typingLang}
                     value={config.title}
                     onValueChange={(val) => setConfig((prev) => ({ ...prev, title: val }))}
-                    placeholder="e.g. Election Results / Budget / Poll"
+                    placeholder="e.g. Election Result / Bill Votes / Budget"
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500"
                   />
                 </div>
@@ -282,74 +288,11 @@ export const InsertVisualModal: React.FC<InsertVisualModalProps> = ({
                 </div>
               </div>
 
-              {/* Optional Value Column Header & Extra Table Columns */}
-              {includesTable && (
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-                      Table Columns Setup
-                    </span>
-                    {config.extraColumnLabels.length < 3 && (
-                      <button
-                        type="button"
-                        onClick={handleAddExtraColumn}
-                        className="inline-flex items-center space-x-1 px-2 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-700 cursor-pointer"
-                      >
-                        <Plus className="w-3 h-3 text-red-600" />
-                        <span>Add Extra Column</span>
-                      </button>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">
-                        Value Column Header
-                      </label>
-                      <TranslatableInput
-                        type="text"
-                        typingLang={typingLang}
-                        value={config.valueColumnLabel}
-                        onValueChange={(val) =>
-                          setConfig((prev) => ({ ...prev, valueColumnLabel: val }))
-                        }
-                        placeholder="e.g. Value / Count"
-                        className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800"
-                      />
-                    </div>
-                    {config.extraColumnLabels.map((colName, cIdx) => (
-                      <div key={cIdx} className="flex items-end space-x-1">
-                        <div className="flex-1">
-                          <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">
-                            Extra Column {cIdx + 1} Header
-                          </label>
-                          <TranslatableInput
-                            type="text"
-                            typingLang={typingLang}
-                            value={colName}
-                            onValueChange={(val) => handleUpdateExtraColHeader(cIdx, val)}
-                            placeholder="e.g. Party / Remarks"
-                            className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveExtraColumn(cIdx)}
-                          className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-                          title="Remove column"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* 3. Rows Data */}
+              {/* 3. Data Rows */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="text-[11px] font-black uppercase tracking-wider text-slate-600">
-                    2. Data Rows (Label, Value &amp; Color)
+                    2. Data Rows (Name, Number &amp; Color)
                   </label>
                   <button
                     type="button"
@@ -361,60 +304,71 @@ export const InsertVisualModal: React.FC<InsertVisualModalProps> = ({
                   </button>
                 </div>
 
-                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
                   {config.rows.map((row, rIdx) => (
                     <div
                       key={row.id}
                       className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2"
                     >
-                      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                      <div className="flex flex-wrap sm:flex-nowrap items-end gap-2">
                         {/* Label */}
                         <div className="flex-1 min-w-[140px]">
+                          <label className="block text-[9px] font-extrabold uppercase tracking-wider text-slate-400 mb-0.5">
+                            Name / Category
+                          </label>
                           <TranslatableInput
                             type="text"
                             typingLang={typingLang}
                             value={row.label}
                             onValueChange={(val) => updateRow(rIdx, { label: val })}
-                            placeholder={`Row ${rIdx + 1} label`}
+                            placeholder={`Row ${rIdx + 1} name (e.g. Party / Item)`}
                             className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:border-red-500"
                           />
                         </div>
 
                         {/* Numeric Count */}
-                        <div className="w-24 sm:w-28 shrink-0">
+                        <div className="w-28 sm:w-32 shrink-0">
+                          <label className="block text-[9px] font-extrabold uppercase tracking-wider text-slate-400 mb-0.5">
+                            Number (Count)
+                          </label>
                           <input
                             type="text"
                             inputMode="decimal"
                             value={row.value}
                             onChange={(e) => updateRow(rIdx, { value: e.target.value })}
-                            placeholder="0"
+                            placeholder="e.g. 125"
                             className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-red-500"
                           />
                         </div>
 
                         {/* Color Swatches + Native Color Picker */}
-                        <div className="flex items-center space-x-1 shrink-0">
-                          {VISUAL_COLOR_PRESETS.slice(0, 5).map((swatch) => (
-                            <button
-                              key={swatch.hex}
-                              type="button"
-                              onClick={() => updateRow(rIdx, { color: swatch.hex })}
-                              className={`w-5 h-5 rounded-full border-2 transition-transform cursor-pointer ${
-                                row.color.toLowerCase() === swatch.hex.toLowerCase()
-                                  ? 'border-slate-900 scale-110'
-                                  : 'border-white shadow-xs hover:scale-105'
-                              }`}
-                              style={{ backgroundColor: swatch.hex }}
-                              title={swatch.name}
+                        <div className="shrink-0">
+                          <label className="block text-[9px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">
+                            Color
+                          </label>
+                          <div className="flex items-center space-x-1 pb-0.5">
+                            {VISUAL_COLOR_PRESETS.slice(0, 5).map((swatch) => (
+                              <button
+                                key={swatch.hex}
+                                type="button"
+                                onClick={() => updateRow(rIdx, { color: swatch.hex })}
+                                className={`w-5 h-5 rounded-full border-2 transition-transform cursor-pointer ${
+                                  row.color.toLowerCase() === swatch.hex.toLowerCase()
+                                    ? 'border-slate-900 scale-110'
+                                    : 'border-white shadow-xs hover:scale-105'
+                                }`}
+                                style={{ backgroundColor: swatch.hex }}
+                                title={swatch.name}
+                              />
+                            ))}
+                            <input
+                              type="color"
+                              value={row.color}
+                              onChange={(e) => updateRow(rIdx, { color: e.target.value })}
+                              className="w-6 h-6 rounded border border-slate-300 cursor-pointer p-0 bg-transparent"
+                              title="Custom Color"
                             />
-                          ))}
-                          <input
-                            type="color"
-                            value={row.color}
-                            onChange={(e) => updateRow(rIdx, { color: e.target.value })}
-                            className="w-6 h-6 rounded border border-slate-300 cursor-pointer p-0 bg-transparent"
-                            title="Custom Color"
-                          />
+                          </div>
                         </div>
 
                         {/* Remove Row */}
@@ -422,7 +376,7 @@ export const InsertVisualModal: React.FC<InsertVisualModalProps> = ({
                           type="button"
                           onClick={() => handleRemoveRow(rIdx)}
                           disabled={config.rows.length <= 1}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-30 cursor-pointer shrink-0"
+                          className="p-1.5 mb-0.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-30 cursor-pointer shrink-0"
                           title="Remove Row"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -431,7 +385,7 @@ export const InsertVisualModal: React.FC<InsertVisualModalProps> = ({
 
                       {/* Optional Extra Cells for Table */}
                       {includesTable && config.extraColumnLabels.length > 0 && (
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 border-t border-slate-200/70">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1.5 border-t border-slate-200/70">
                           {config.extraColumnLabels.map((colLabel, cIdx) => (
                             <TranslatableInput
                               key={cIdx}
@@ -439,7 +393,7 @@ export const InsertVisualModal: React.FC<InsertVisualModalProps> = ({
                               typingLang={typingLang}
                               value={row.extraCells?.[cIdx] || ''}
                               onValueChange={(val) => updateExtraCell(rIdx, cIdx, val)}
-                              placeholder={colLabel || `Col ${cIdx + 3}`}
+                              placeholder={`Enter ${colLabel || `Column ${cIdx + 3}`}`}
                               className="w-full px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-[11px] font-medium text-slate-700"
                             />
                           ))}
@@ -450,17 +404,100 @@ export const InsertVisualModal: React.FC<InsertVisualModalProps> = ({
                 </div>
               </div>
 
+              {/* Optional Collapsible Table Column Customization */}
+              {includesTable && (
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowColumnOptions((prev) => !prev)}
+                    className="w-full px-3 py-2 flex items-center justify-between text-[11px] font-bold text-slate-600 hover:bg-slate-100/80 transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center space-x-1.5">
+                      <Table2 className="w-3.5 h-3.5 text-slate-500" />
+                      <span>Customize Table Columns (Optional)</span>
+                    </span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+                        showColumnOptions ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {showColumnOptions && (
+                    <div className="p-3 pt-2 border-t border-slate-200/70 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] text-slate-500 font-medium">
+                          Sirf Table ke upar dikhne wali heading badlein ya extra column jodein
+                        </span>
+                        {config.extraColumnLabels.length < 3 && (
+                          <button
+                            type="button"
+                            onClick={handleAddExtraColumn}
+                            className="inline-flex items-center space-x-1 px-2 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-700 cursor-pointer shrink-0"
+                          >
+                            <Plus className="w-3 h-3 text-red-600" />
+                            <span>Add Extra Column</span>
+                          </button>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">
+                            Number Column Heading (Table Header Only)
+                          </label>
+                          <TranslatableInput
+                            type="text"
+                            typingLang={typingLang}
+                            value={config.valueColumnLabel}
+                            onValueChange={(val) =>
+                              setConfig((prev) => ({ ...prev, valueColumnLabel: val }))
+                            }
+                            placeholder="e.g. Seats / Votes / Count"
+                            className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800"
+                          />
+                        </div>
+                        {config.extraColumnLabels.map((colName, cIdx) => (
+                          <div key={cIdx} className="flex items-end space-x-1">
+                            <div className="flex-1">
+                              <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">
+                                Extra Column {cIdx + 1} Heading
+                              </label>
+                              <TranslatableInput
+                                type="text"
+                                typingLang={typingLang}
+                                value={colName}
+                                onValueChange={(val) => handleUpdateExtraColHeader(cIdx, val)}
+                                placeholder="e.g. Alliance / Change / Notes"
+                                className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveExtraColumn(cIdx)}
+                              className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                              title="Remove column"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* 4. Optional 1-2 Line Summary */}
               <div className="space-y-1">
                 <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500">
-                  3. 1–2 Line Summary / Explanation Note (Optional)
+                  3. Short Explanation Note (1–2 Lines, Optional)
                 </label>
                 <TranslatableTextarea
                   rows={2}
                   typingLang={typingLang}
                   value={config.note}
                   onValueChange={(val) => setConfig((prev) => ({ ...prev, note: val }))}
-                  placeholder="Optional 1–2 lines explaining this chart or table for readers..."
+                  placeholder="e.g. 1–2 lines explaining key takeaway of this chart or table for readers (optional)..."
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 resize-none"
                 />
               </div>
