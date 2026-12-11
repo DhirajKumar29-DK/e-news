@@ -39,18 +39,23 @@ function AutomationDashboardContent() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [isTriggering, setIsTriggering] = useState<boolean>(false);
+  const [isCuratingNow, setIsCuratingNow] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
 
   // Automation Config State
   const [config, setConfig] = useState<AutomationConfig | null>(null);
   const [isEnabled, setIsEnabled] = useState<boolean>(true);
-  const [scheduleTime, setScheduleTime] = useState<string>('05:00');
+  const [scheduleTime, setScheduleTime] = useState<string>('06:00');
   const [targetCity, setTargetCity] = useState<string>('Patna');
   const [autoPublish, setAutoPublish] = useState<boolean>(false);
+  const [rollingCurationEnabled, setRollingCurationEnabled] = useState<boolean>(true);
+  const [curationIntervalHours, setCurationIntervalHours] = useState<number>(2);
   const [blueprints, setBlueprints] = useState<PageBlueprint[]>(DEFAULT_STARTER_BLUEPRINTS);
 
-  // Manual Trigger State
-  const [triggerDate, setTriggerDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  // Manual Trigger State (default to today's IST date)
+  const [triggerDate, setTriggerDate] = useState<string>(() =>
+    new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+  );
   const [triggerSuccessJob, setTriggerSuccessJob] = useState<{ id?: number; date: string } | null>(null);
 
   // Job History
@@ -84,9 +89,11 @@ function AutomationDashboardContent() {
 
       setConfig(cfg);
       setIsEnabled(Boolean(cfg.isEnabled));
-      setScheduleTime(cfg.scheduleTime || '05:00');
+      setScheduleTime(cfg.scheduleTime || '06:00');
       setTargetCity(cfg.targetCity || 'Patna');
       setAutoPublish(Boolean(cfg.autoPublish));
+      setRollingCurationEnabled(cfg.rollingCurationEnabled !== false);
+      setCurationIntervalHours(Number(cfg.curationIntervalHours) || 2);
 
       if (Array.isArray(cfg.blueprints) && cfg.blueprints.length > 0) {
         setBlueprints(cfg.blueprints.map((b, idx) => ({
@@ -110,6 +117,23 @@ function AutomationDashboardContent() {
     loadData(selectedEdition);
   }, [selectedEdition, loadData]);
 
+  // Auto-poll history every 5s while any run is actively generating, updating news, or saving pages
+  useEffect(() => {
+    const hasActiveRun = history.some(j => ['GENERATING', 'CURATING', 'SAVING'].includes(j.status));
+    if (!hasActiveRun) return;
+
+    const timer = setInterval(async () => {
+      try {
+        const latestHistory = await epaperAutomationService.getHistory(selectedEdition, 10);
+        setHistory(latestHistory);
+      } catch {
+        // Keep silent on background poll hiccups
+      }
+    }, 5000);
+
+    return () => clearInterval(timer);
+  }, [history, selectedEdition]);
+
   // Handle Save Configuration
   const handleSaveConfig = async () => {
     setIsSaving(true);
@@ -121,6 +145,8 @@ function AutomationDashboardContent() {
         scheduleTime,
         targetCity,
         autoPublish,
+        rollingCurationEnabled,
+        curationIntervalHours,
         blueprints: blueprints.map((bp, idx) => ({
           ...bp,
           pageNumber: idx + 1,
@@ -138,31 +164,34 @@ function AutomationDashboardContent() {
     }
   };
 
-  // Handle Manual Trigger
-  const handleTriggerNow = async () => {
-    if (isTriggering) return;
-    setIsTriggering(true);
+  // Handle Manual Full or Rolling Curation Trigger
+  const handleTriggerMode = async (mode: 'full' | 'rolling') => {
+    if (isTriggering || isCuratingNow) return;
+    if (mode === 'rolling') setIsCuratingNow(true);
+    else setIsTriggering(true);
     setFeedback(null);
     setTriggerSuccessJob(null);
     try {
-      const res = await epaperAutomationService.triggerGeneration(selectedEdition, triggerDate);
+      const res = await epaperAutomationService.triggerGeneration(selectedEdition, triggerDate, mode);
       setTriggerSuccessJob({ id: res?.jobId, date: triggerDate });
       setFeedback({
         type: 'info',
-        message: `Generation started for ${triggerDate}! Compiling all ${blueprints.length} pages in the background.`
+        message: mode === 'rolling'
+          ? `News refresh started for ${triggerDate}! Updating draft with today's top breaking and trending stories.`
+          : `Generation started for ${triggerDate}! Building all ${blueprints.length} pages in the background.`
       });
 
-      // Poll history after 4s
       setTimeout(async () => {
         try {
           const hist = await epaperAutomationService.getHistory(selectedEdition, 10);
           setHistory(hist);
         } catch { }
-      }, 4000);
+      }, 1500);
     } catch (err: any) {
       setFeedback({ type: 'error', message: err.message || 'Failed to trigger generation' });
     } finally {
       setIsTriggering(false);
+      setIsCuratingNow(false);
     }
   };
 
@@ -246,46 +275,70 @@ function AutomationDashboardContent() {
     setIsResetModalOpen(false);
   };
 
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (job: ScheduleJobLog) => {
+    const { status, pagesGenerated = 0, totalPages = 0, errorMessage } = job;
     switch (status) {
       case 'AWAITING_APPROVAL':
         return (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200 whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mr-1.5"></span>
-            Awaiting Review
+            Ready for Review
           </span>
         );
       case 'PUBLISHED':
         return (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 whitespace-nowrap">
             <CheckCircle2 className="w-3 h-3 mr-1 text-emerald-600" />
             Published Live
           </span>
         );
-      case 'GENERATING':
+      case 'SAVING':
         return (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-200 animate-pulse">
-            <RefreshCw className="w-3 h-3 mr-1 text-blue-600 animate-spin" />
-            Generating...
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 border border-indigo-200 animate-pulse whitespace-nowrap">
+            <RefreshCw className="w-3 h-3 mr-1 text-indigo-600 animate-spin" />
+            Saving Draft...
           </span>
         );
+      case 'GENERATING':
+      case 'CURATING': {
+        const isSavingStep = status === 'GENERATING' && totalPages > 0 && pagesGenerated >= totalPages;
+        const label = isSavingStep
+          ? 'Saving Draft...'
+          : status === 'CURATING'
+            ? 'Updating News...'
+            : totalPages > 0
+              ? `Generating (${pagesGenerated}/${totalPages})...`
+              : 'Generating...';
+        return (
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-200 animate-pulse whitespace-nowrap">
+            <RefreshCw className="w-3 h-3 mr-1 text-blue-600 animate-spin" />
+            {label}
+          </span>
+        );
+      }
       case 'INTERRUPTED':
         return (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300">
+          <span
+            title={errorMessage || 'Server restarted before this run finished'}
+            className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300 whitespace-nowrap"
+          >
             <AlertTriangle className="w-3 h-3 mr-1 text-amber-700" />
-            Interrupted
+            Stopped Mid-Run
           </span>
         );
       case 'FAILED':
         return (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-200">
+          <span
+            title={errorMessage || 'Generation failed'}
+            className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-200 whitespace-nowrap"
+          >
             <AlertTriangle className="w-3 h-3 mr-1 text-red-600" />
             Failed
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-800 border border-slate-200">
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-800 border border-slate-200 whitespace-nowrap">
             {status}
           </span>
         );
@@ -432,58 +485,102 @@ function AutomationDashboardContent() {
                 </button>
               </div>
 
-              {/* INPUT CONTROLS */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {/* 1. Schedule Time */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 block">
-                    Generation Time (Asia/Kolkata)
-                  </label>
-                  <div className="relative">
+              {/* INPUT CONTROLS (Clean Equal-Height 2x2 Grid) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* 1. Daily Publish Time */}
+                <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex flex-col justify-between space-y-2 h-full">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-800 block">
+                      Publish Time (IST)
+                    </label>
                     <input
                       type="time"
                       value={scheduleTime}
                       onChange={e => setScheduleTime(e.target.value)}
-                      className="w-full text-xs font-mono font-bold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:border-red-500 focus:bg-white transition-colors"
+                      className="w-full text-xs font-mono font-bold bg-white border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:border-red-500 transition-colors"
                     />
                   </div>
-                  <span className="text-[11px] text-slate-500 block">Recommended: 04:30 AM to 05:30 AM</span>
+                  <span className="text-[11px] text-slate-500 leading-snug block">
+                    {rollingCurationEnabled
+                      ? 'Set any daily publish time; news updates automatically until this time.'
+                      : 'Choose any daily time to build and ready the edition.'}
+                  </span>
                 </div>
 
                 {/* 2. Target City */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 block">
-                    Edition Focus City (City Anchor)
-                  </label>
-                  <input
-                    type="text"
-                    value={targetCity}
-                    onChange={e => setTargetCity(e.target.value)}
-                    placeholder="e.g. Patna, Gaya, Bhagalpur"
-                    className="w-full text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:border-red-500 focus:bg-white transition-colors"
-                  />
-                  <span className="text-[11px] text-slate-500 block">Prioritizes local breaking news for this region</span>
+                <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex flex-col justify-between space-y-2 h-full">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-800 block">
+                      Edition City Focus
+                    </label>
+                    <input
+                      type="text"
+                      value={targetCity}
+                      onChange={e => setTargetCity(e.target.value)}
+                      placeholder="e.g. Patna, Gaya, Bhagalpur"
+                      className="w-full text-xs font-bold bg-white border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:border-red-500 transition-colors"
+                    />
+                  </div>
+                  <span className="text-[11px] text-slate-500 leading-snug block">
+                    Prioritizes local breaking news for this city/region.
+                  </span>
                 </div>
 
-                {/* 3. Automation Mode */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 block">
-                    Publishing Workflow
-                  </label>
-                  <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                {/* 3. Auto News Updates */}
+                <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex flex-col justify-between space-y-2 h-full">
+                  <div className="space-y-2">
+                    <span className="text-xs font-bold text-slate-800 block">
+                      Auto News Updates
+                    </span>
+                    <label className="flex items-center space-x-2 text-xs font-bold text-slate-800 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={rollingCurationEnabled}
+                        onChange={e => setRollingCurationEnabled(e.target.checked)}
+                        className="rounded text-red-600 focus:ring-red-500 w-3.5 h-3.5 shrink-0"
+                      />
+                      <span>Keep draft updated with trending news</span>
+                    </label>
+                  </div>
+                  {rollingCurationEnabled ? (
+                    <select
+                      value={curationIntervalHours}
+                      onChange={e => setCurationIntervalHours(Number(e.target.value) || 2)}
+                      className="w-full text-xs font-bold bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-red-500 cursor-pointer"
+                    >
+                      <option value={1}>Update Every 1 Hour</option>
+                      <option value={2}>Update Every 2 Hours (Recommended)</option>
+                      <option value={3}>Update Every 3 Hours</option>
+                      <option value={4}>Update Every 4 Hours</option>
+                    </select>
+                  ) : (
+                    <span className="text-[11px] text-slate-500 leading-snug block">
+                      Updates only once per day at publish time.
+                    </span>
+                  )}
+                </div>
+
+                {/* 4. Publish Mode */}
+                <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex flex-col justify-between space-y-2 h-full">
+                  <div className="space-y-2">
+                    <span className="text-xs font-bold text-slate-800 block">
+                      Publish Mode
+                    </span>
                     <label className="flex items-center space-x-2 text-xs font-bold text-slate-800 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={autoPublish}
                         onChange={e => setAutoPublish(e.target.checked)}
-                        className="rounded text-red-600 focus:ring-red-500 w-3.5 h-3.5"
+                        className="rounded text-red-600 focus:ring-red-500 w-3.5 h-3.5 shrink-0"
                       />
-                      <span>Direct Auto-Publish</span>
+                      <span>Publish automatically at set time</span>
                     </label>
-                    <p className="text-[10px] text-slate-500 leading-tight">
-                      {autoPublish ? 'Direct Publish: Goes live on the portal immediately upon generation.' : 'Safe Mode: Saved as draft for editorial review before publishing (Recommended).'}
-                    </p>
                   </div>
+                  <span className="text-[11px] text-slate-500 leading-snug block">
+                    {autoPublish
+                      ? `Publishes live automatically every day at ${scheduleTime} IST.`
+                      : 'Safe Mode: Saves in Draft so Admin can review before going live.'}
+                  </span>
                 </div>
               </div>
 
@@ -492,11 +589,19 @@ function AutomationDashboardContent() {
                 <div className="flex items-center space-x-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
                   <span>
-                    Status: <b>{isEnabled ? `Active daily at ${scheduleTime} IST` : 'Scheduler is paused'}</b> • Total <b>{blueprints.length} Pages</b> configured
+                    Status: <b>
+                      {isEnabled
+                        ? rollingCurationEnabled
+                          ? `Updates top news every ${curationIntervalHours}h • Publish at ${scheduleTime} IST`
+                          : `Runs daily • Publish at ${scheduleTime} IST`
+                        : 'Scheduler is paused'}
+                    </b> • Total <b>{blueprints.length} Pages</b>
                   </span>
                 </div>
                 <span className="text-[11px] text-slate-400">
-                  Timezone: Asia/Kolkata (IST)
+                  {config?.lastCuratedAt
+                    ? `Last Updated: ${new Date(config.lastCuratedAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })} IST`
+                    : 'Timezone: Asia/Kolkata (IST)'}
                 </span>
               </div>
             </div>
@@ -527,8 +632,8 @@ function AutomationDashboardContent() {
 
                 <button
                   type="button"
-                  onClick={handleTriggerNow}
-                  disabled={isTriggering}
+                  onClick={() => handleTriggerMode('full')}
+                  disabled={isTriggering || isCuratingNow}
                   className="w-full py-3 px-4 rounded-xl text-xs font-black bg-gradient-to-r from-red-600 via-rose-600 to-red-600 hover:from-red-500 hover:to-rose-500 text-white shadow-lg shadow-red-600/30 flex items-center justify-center space-x-2 transition-all transform hover:scale-[1.02] active:scale-95 cursor-pointer disabled:opacity-50"
                 >
                   {isTriggering ? (
@@ -540,6 +645,25 @@ function AutomationDashboardContent() {
                     <>
                       <Play className="w-4 h-4 fill-white" />
                       <span>Generate {blueprints.length}-Page Edition Now</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleTriggerMode('rolling')}
+                  disabled={isTriggering || isCuratingNow}
+                  className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-slate-700/80 hover:bg-slate-700 text-amber-300 border border-slate-600 flex items-center justify-center space-x-2 transition-all cursor-pointer disabled:opacity-50"
+                >
+                  {isCuratingNow ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span>Updating Draft...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Update Draft With Latest News</span>
                     </>
                   )}
                 </button>
@@ -792,48 +916,50 @@ function AutomationDashboardContent() {
                   <tbody className="divide-y divide-slate-100 text-slate-700">
                     {history.map(job => (
                       <tr key={job.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="py-3 px-4 font-mono font-bold text-slate-900">
+                        <td className="py-3 px-4 font-mono font-bold text-slate-900 whitespace-nowrap">
                           {job.targetDate}
                         </td>
-                        <td className="py-3 px-4">
-                          {getStatusBadge(job.status)}
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          {getStatusBadge(job)}
                         </td>
-                        <td className="py-3 px-4 font-medium">
+                        <td className="py-3 px-4 font-medium whitespace-nowrap">
                           <span className="font-bold text-slate-900">{job.pagesGenerated}</span> of {job.totalPages} Pages
                         </td>
-                        <td className="py-3 px-4 text-slate-500 font-mono text-[11px]">
+                        <td className="py-3 px-4 text-slate-500 font-mono text-[11px] whitespace-nowrap">
                           {new Date(job.startedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                         </td>
-                        <td className="py-3 px-4 text-slate-500 font-mono text-[11px]">
+                        <td className="py-3 px-4 text-slate-500 font-mono text-[11px] whitespace-nowrap">
                           {job.completedAt ? new Date(job.completedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'}
                         </td>
-                        <td className="py-3 px-4 text-right space-x-2">
-                          {job.executionLog && (
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-2">
+                            {job.executionLog && (
+                              <button
+                                type="button"
+                                onClick={() => setSelectedJobLog(job)}
+                                className="px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+                              >
+                                Log Details
+                              </button>
+                            )}
+                            <Link
+                              href={`/admin/epaper?edition=${job.editionSlug || selectedEdition}&date=${job.targetDate}`}
+                              className="inline-flex items-center space-x-1 px-3 py-1 text-[11px] font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors shadow-xs"
+                            >
+                              <span>Open Canvas</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </Link>
                             <button
                               type="button"
-                              onClick={() => setSelectedJobLog(job)}
-                              className="px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+                              disabled={isDeletingJob && deleteTarget?.id === job.id}
+                              onClick={() => setDeleteTarget({ id: job.id, targetDate: job.targetDate })}
+                              className="inline-flex items-center space-x-1 px-2.5 py-1 text-[11px] font-bold text-red-600 hover:text-white hover:bg-red-600 bg-red-50 border border-red-200 rounded-lg transition-colors shadow-xs cursor-pointer disabled:opacity-50"
+                              title="Delete this run and clear draft"
                             >
-                              Log Details
+                              <Trash2 className="w-3 h-3" />
+                              <span>{isDeletingJob && deleteTarget?.id === job.id ? 'Deleting...' : 'Delete'}</span>
                             </button>
-                          )}
-                          <Link
-                            href={`/admin/epaper?edition=${job.editionSlug || selectedEdition}&date=${job.targetDate}`}
-                            className="inline-flex items-center space-x-1 px-3 py-1 text-[11px] font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors shadow-xs"
-                          >
-                            <span>Open Canvas</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </Link>
-                          <button
-                            type="button"
-                            disabled={isDeletingJob && deleteTarget?.id === job.id}
-                            onClick={() => setDeleteTarget({ id: job.id, targetDate: job.targetDate })}
-                            className="inline-flex items-center space-x-1 px-2.5 py-1 text-[11px] font-bold text-red-600 hover:text-white hover:bg-red-600 bg-red-50 border border-red-200 rounded-lg transition-colors shadow-xs cursor-pointer disabled:opacity-50"
-                            title="Delete this run and clear draft"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                            <span>{isDeletingJob && deleteTarget?.id === job.id ? 'Deleting...' : 'Delete'}</span>
-                          </button>
+                          </div>
                         </td>
                       </tr>
                     ))}

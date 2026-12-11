@@ -12,7 +12,8 @@ import { formatTimeAgo } from '@/utils/timeAgo';
 import {
   ClipboardCheck, Clock, AlertTriangle, XCircle, CheckCircle2,
   Eye, Edit3, Send, Sparkles, User, MapPin, Tag, Star, TrendingUp,
-  RefreshCw, ChevronRight, X, AlertCircle, ExternalLink, Video, Play, Trash2
+  RefreshCw, ChevronRight, X, AlertCircle, ExternalLink, Video, Play, Trash2,
+  ShieldCheck, Calendar
 } from 'lucide-react';
 
 function AdminReviewQueueContent() {
@@ -28,13 +29,18 @@ function AdminReviewQueueContent() {
   const [limit, setLimit] = useState(10);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING_REVIEW' | 'NEEDS_REVISION' | 'REJECTED'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING_REVIEW' | 'NEEDS_REVISION' | 'SCHEDULED' | 'REJECTED'>('ALL');
+  const [sourceOriginFilter, setSourceOriginFilter] = useState<'ALL' | 'AI' | 'REPORTER'>('ALL');
   const [counts, setCounts] = useState({
     pendingReview: 0,
     needsRevision: 0,
+    scheduled: 0,
     rejected: 0,
+    aiDraftsPending: 0,
     total: 0,
   });
+
+  const [scheduleDateTime, setScheduleDateTime] = useState<string>('');
 
   // Video State
   const [pendingVideos, setPendingVideos] = useState<VideoData[]>([]);
@@ -99,6 +105,7 @@ function AdminReviewQueueContent() {
           page,
           limit,
           status: statusFilter === 'ALL' ? undefined : statusFilter,
+          sourceOrigin: sourceOriginFilter
         }),
         fetchPendingVideos()
       ]);
@@ -124,7 +131,7 @@ function AdminReviewQueueContent() {
     } finally {
       setLoading(false);
     }
-  }, [page, limit, statusFilter, fetchPendingVideos]);
+  }, [page, limit, statusFilter, sourceOriginFilter, fetchPendingVideos]);
 
   useEffect(() => {
     fetchCategories();
@@ -179,12 +186,16 @@ function AdminReviewQueueContent() {
     }
   };
 
-  // Handle Review Action (Publish, Request Revision, Reject)
+  // Handle Review Action (Publish, Schedule, Request Revision, Reject)
   const handleReviewAction = async (
-    action: 'PUBLISH' | 'APPROVE' | 'REQUEST_REVISION' | 'REJECT',
+    action: 'PUBLISH' | 'SCHEDULE' | 'APPROVE' | 'REQUEST_REVISION' | 'REJECT',
     articleId: string,
     feedback?: string
   ) => {
+    if (action === 'SCHEDULE' && !scheduleDateTime) {
+      setToastMessage({ text: 'Please select a publish date & time first.', type: 'error' });
+      return;
+    }
     setIsActionLoading(true);
     try {
       await articleService.reviewArticle(articleId, {
@@ -193,17 +204,21 @@ function AdminReviewQueueContent() {
         category: overrideCategory || undefined,
         isLeadStory: overrideLead,
         isTrending: overrideTrending,
+        scheduledPublishAt: action === 'SCHEDULE' ? new Date(scheduleDateTime).toISOString() : undefined
       });
 
       setIsPreviewOpen(false);
       setIsRevisionModalOpen(false);
       setIsRejectModalOpen(false);
       setFeedbackNote('');
+      setScheduleDateTime('');
       setActiveArticle(null);
       await fetchQueue();
       setToastMessage({
         text: action === 'PUBLISH' || action === 'APPROVE'
           ? 'Article published live successfully!'
+          : action === 'SCHEDULE'
+          ? 'Article scheduled for auto-publish at chosen time!'
           : action === 'REQUEST_REVISION'
           ? 'Revision request sent to reporter.'
           : 'Article rejected and removed.',
@@ -221,7 +236,49 @@ function AdminReviewQueueContent() {
     setOverrideCategory(article.category || '');
     setOverrideLead(Boolean(article.isLeadStory));
     setOverrideTrending(Boolean(article.isTrending));
+    setScheduleDateTime('');
     setIsPreviewOpen(true);
+  };
+
+  const getVerificationBadge = (status?: string | null) => {
+    if (!status || status === 'UNCHECKED') return null;
+    switch (status) {
+      case 'OFFICIAL_RELEASE':
+        return (
+          <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+            <ShieldCheck className="w-3 h-3 text-emerald-600" />
+            <span>Govt / Official</span>
+          </span>
+        );
+      case 'MULTI_SOURCE_CORROBORATED':
+        return (
+          <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200">
+            <ShieldCheck className="w-3 h-3 text-blue-600" />
+            <span>Verified Multi-Source</span>
+          </span>
+        );
+      case 'HUMAN_VERIFIED':
+        return (
+          <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
+            <CheckCircle2 className="w-3 h-3 text-teal-600" />
+            <span>Verified</span>
+          </span>
+        );
+      case 'FACT_CHECK_FLAGGED':
+        return (
+          <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-red-50 text-red-800 border border-red-200">
+            <AlertTriangle className="w-3 h-3 text-red-600" />
+            <span>Check Carefully</span>
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+            <AlertCircle className="w-3 h-3 text-amber-600" />
+            <span>Needs Quick Check</span>
+          </span>
+        );
+    }
   };
 
   const getStatusBadge = (status: string) => {
@@ -231,6 +288,13 @@ function AdminReviewQueueContent() {
           <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 animate-pulse">
             <Clock className="w-3 h-3 text-amber-600" />
             <span>Awaiting Review</span>
+          </span>
+        );
+      case 'SCHEDULED':
+        return (
+          <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+            <Calendar className="w-3 h-3 text-indigo-600" />
+            <span>Scheduled</span>
           </span>
         );
       case 'NEEDS_REVISION':
@@ -418,38 +482,66 @@ function AdminReviewQueueContent() {
               </div>
 
               {/* Filter Bar */}
-              <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center space-x-2 overflow-x-auto no-scrollbar">
-                {[
-                  { id: 'ALL', label: 'All Submissions', count: counts.total },
-                  { id: 'PENDING_REVIEW', label: 'Pending Review', count: counts.pendingReview },
-                  { id: 'NEEDS_REVISION', label: 'Awaiting Reporter Revision', count: counts.needsRevision },
-                  { id: 'REJECTED', label: 'Rejected', count: counts.rejected },
-                ].map((tab) => {
-                  const isActive = statusFilter === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      onClick={() => {
-                        setStatusFilter(tab.id as any);
-                        setPage(1);
-                      }}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center space-x-1.5 cursor-pointer ${
-                        isActive
-                          ? 'bg-slate-900 text-white shadow-xs'
-                          : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
-                      }`}
-                    >
-                      <span>{tab.label}</span>
-                      <span
-                        className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
-                          isActive ? 'bg-red-600 text-white' : 'bg-slate-200 text-slate-600'
+              <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center space-x-2 overflow-x-auto no-scrollbar">
+                  {[
+                    { id: 'ALL', label: 'All Submissions', count: counts.total },
+                    { id: 'PENDING_REVIEW', label: 'Pending Review', count: counts.pendingReview },
+                    { id: 'SCHEDULED', label: 'Scheduled', count: counts.scheduled || 0 },
+                    { id: 'NEEDS_REVISION', label: 'Awaiting Reporter Revision', count: counts.needsRevision },
+                    { id: 'REJECTED', label: 'Rejected', count: counts.rejected },
+                  ].map((tab) => {
+                    const isActive = statusFilter === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        onClick={() => {
+                          setStatusFilter(tab.id as any);
+                          setPage(1);
+                        }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center space-x-1.5 cursor-pointer ${
+                          isActive
+                            ? 'bg-slate-900 text-white shadow-xs'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
                         }`}
                       >
-                        {tab.count}
-                      </span>
+                        <span>{tab.label}</span>
+                        <span
+                          className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
+                            isActive ? 'bg-red-600 text-white' : 'bg-slate-200 text-slate-600'
+                          }`}
+                        >
+                          {tab.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Source Filter: All vs AI Top News vs Reporters */}
+                <div className="flex items-center space-x-1 bg-slate-100 p-1 rounded-xl shrink-0">
+                  {[
+                    { id: 'ALL', label: 'All News' },
+                    { id: 'AI', label: `Top Auto News (${counts.aiDraftsPending || 0})` },
+                    { id: 'REPORTER', label: 'Reporters' }
+                  ].map((org) => (
+                    <button
+                      key={org.id}
+                      type="button"
+                      onClick={() => {
+                        setSourceOriginFilter(org.id as any);
+                        setPage(1);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                        sourceOriginFilter === org.id
+                          ? 'bg-white text-slate-900 shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {org.label}
                     </button>
-                  );
-                })}
+                  ))}
+                </div>
               </div>
             </>
           ) : (
@@ -510,11 +602,20 @@ function AdminReviewQueueContent() {
                             <div className="space-y-1 min-w-0 flex-1">
                               <div className="flex items-center space-x-2 flex-wrap gap-y-1">
                                 {getStatusBadge(art.status)}
+                                {art.isAiAggregated && (
+                                  <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                    <Sparkles className="w-3 h-3" />
+                                    <span>Top Auto News</span>
+                                  </span>
+                                )}
+                                {getVerificationBadge(art.verificationStatus)}
                                 <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-100">
                                   {art.category || 'General'}
                                 </span>
                                 <span className="text-[11px] text-slate-400">
-                                  Submitted {formatTimeAgo(art.submittedAt || art.createdAt).en}
+                                  {art.status === 'SCHEDULED' && art.scheduledPublishAt
+                                    ? `Scheduled ${new Date(art.scheduledPublishAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}`
+                                    : `Submitted ${formatTimeAgo(art.submittedAt || art.createdAt).en}`}
                                 </span>
                               </div>
 
@@ -872,6 +973,35 @@ function AdminReviewQueueContent() {
               />
             </div>
 
+            {/* Source Reference Card (Admin Preview Only) */}
+            {(activeArticle.sourceUrl || activeArticle.verificationStatus) && (
+              <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2 text-xs">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <span className="font-bold text-blue-950 flex items-center space-x-1.5">
+                    <ShieldCheck className="w-4 h-4 text-blue-600" />
+                    <span>Source Check (Sirf Admin Ke Liye)</span>
+                  </span>
+                  {getVerificationBadge(activeArticle.verificationStatus)}
+                </div>
+                {activeArticle.sourceUrl && (
+                  <div className="text-[11px] text-slate-700">
+                    <span className="font-bold">Source: </span>
+                    <span>{activeArticle.sourceName || 'Verified Wire'}</span>
+                    {' • '}
+                    <a
+                      href={activeArticle.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-700 hover:underline font-semibold inline-flex items-center space-x-1"
+                    >
+                      <span>Original Link Dekhein</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Editorial Control Box (Category reassign, Lead story, Trending) */}
             <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
               <span className="text-xs font-bold text-slate-900 block">
@@ -945,7 +1075,25 @@ function AdminReviewQueueContent() {
                 <span>Open in Full Article CMS Editor</span>
               </Link>
 
-              <div className="flex items-center space-x-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Schedule Control */}
+                <div className="flex items-center space-x-1.5 bg-white border border-slate-200 rounded-xl px-2 py-1">
+                  <input
+                    type="datetime-local"
+                    value={scheduleDateTime}
+                    onChange={(e) => setScheduleDateTime(e.target.value)}
+                    className="text-[11px] font-mono text-slate-700 bg-transparent focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={isActionLoading || !scheduleDateTime}
+                    onClick={() => handleReviewAction('SCHEDULE', activeArticle.id)}
+                    className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    Schedule
+                  </button>
+                </div>
+
                 {/* Reject */}
                 <button
                   onClick={() => setIsRejectModalOpen(true)}

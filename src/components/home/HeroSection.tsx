@@ -33,7 +33,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ dynamicData, allArticl
           setLatestVideos(regularOnly.slice(0, 4));
         }
       })
-      .catch(err => console.error('Error fetching latest videos for hero section:', err));
+      .catch(() => {
+        // Keep homepage hero resilient during brief backend/DB network flickers
+      });
     return () => { isMounted = false; };
   }, []);
 

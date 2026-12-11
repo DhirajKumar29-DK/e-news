@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { AdminAuthProvider, useAdminAuth } from '@/context/AdminAuthContext';
 import { AdminSidebar } from '@/components/admin/AdminSidebar';
 import { apiRequest } from '@/services/api';
@@ -628,9 +629,18 @@ function enrichPagesWithComputedSections(pagesList: EPaperPageData[]): EPaperPag
 
 function FullStudioInner() {
   const { isLoading } = useAdminAuth();
+  const searchParams = useSearchParams();
 
   // Dynamic Editions List (Fetched from API with fallback)
   const [editionsList, setEditionsList] = useState(DEFAULT_EDITIONS);
+
+  const getIstTodayString = () => {
+    try {
+      return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    } catch {
+      return new Date().toISOString().split('T')[0];
+    }
+  };
 
   // Core Studio State (Persists exact selected date & edition even across midnight)
   const [edition, setEdition] = useState<string>(() => {
@@ -661,8 +671,35 @@ function FullStudioInner() {
       const saved = localStorage.getItem('epaper_studio_active_date');
       if (saved && /^\d{4}-\d{2}-\d{2}$/.test(saved)) return saved;
     }
-    return new Date().toISOString().split('T')[0];
+    return getIstTodayString();
   });
+
+  // Reactively sync URL query params (?edition=...&date=...) when navigating from Scheduler "Open Canvas"
+  useEffect(() => {
+    const urlDate = searchParams.get('date');
+    if (urlDate && /^\d{4}-\d{2}-\d{2}$/.test(urlDate)) {
+      setArchiveDate(prev => (prev === urlDate ? prev : urlDate));
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('epaper_studio_active_date', urlDate);
+      }
+    }
+
+    const urlEdition = searchParams.get('edition');
+    if (urlEdition) {
+      const pool = [...editionsList, ...DEFAULT_EDITIONS];
+      const matched = pool.find(
+        e => e.slug.toLowerCase() === urlEdition.toLowerCase() ||
+          e.id.toLowerCase() === urlEdition.toLowerCase() ||
+          e.name.toLowerCase() === urlEdition.toLowerCase()
+      );
+      if (matched) {
+        setEdition(prev => (prev === matched.name ? prev : matched.name));
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('epaper_studio_active_edition', matched.name);
+        }
+      }
+    }
+  }, [searchParams, editionsList]);
   const [publishStatus, setPublishStatus] = useState<'Draft' | 'Published'>('Draft');
   const [pages, setPages] = useState<EPaperPageData[]>(initialPages);
   const [activePageId, setActivePageId] = useState<string>('page-1');
@@ -910,7 +947,7 @@ function FullStudioInner() {
         const issueData = await fetchEpaperIssue(currentSlug, targetDate, true);
         if (issueData) {
           // Verify that the backend returned data specifically for targetDate (not a fallback previous date)
-          const rawDate = issueData.date || issueData.publishDate || issueData.publish_date || issueData.issue?.date;
+          const rawDate = issueData.date || issueData.publishDate || issueData.publish_date || issueData.issue?.publishDate || issueData.issue?.date;
           const returnedDateIso = rawDate ? String(rawDate).split('T')[0] : '';
           const isDateMatching = !returnedDateIso || returnedDateIso === targetDate;
 
@@ -923,7 +960,7 @@ function FullStudioInner() {
               headerConfig: p.headerConfig,
               templateKey: p.templateKey || 'layout_1',
               slots: (p.slots || []).map((s: any, idx: number) => ({
-                id: s.id || `slot-${p.pageNumber}-${s.slotIndex || (idx + 1)}`,
+                id: s.id ? String(s.id) : `slot-${p.pageNumber}-${s.slotIndex || (idx + 1)}-${idx}`,
                 slotNumber: s.slotIndex || (idx + 1),
                 slotBadge: `Slot ${s.slotIndex || (idx + 1)}`,
                 x: s.x !== undefined && s.x !== null ? Number(s.x) : 16,
@@ -1743,171 +1780,15 @@ function FullStudioInner() {
     triggerToast(`AI: Full page generated successfully with ${generatedSlots.length} slots!`);
   };
 
-  // GLOBAL MOUSEMOVE AND MOUSEUP LISTENER FOR 100% FREE CANVAS DRAG & RESIZE
+  // GLOBAL SYNCHRONOUS MOUSE DRAG & RESIZE MANAGER (Never misses fast clicks; applies 4px move threshold)
+  const dragMoveCleanupRef = useRef<(() => void) | null>(null);
+
   useEffect(() => {
-    if (!dragState) return;
-
-    let rafId: number | null = null;
-
-    const handleMouseMove = (e: MouseEvent) => {
-      if (rafId) cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(() => {
-        const deltaX = (e.clientX - dragState.startMouseX) / (canvasZoom || 1);
-        const deltaY = (e.clientY - dragState.startMouseY) / (canvasZoom || 1);
-
-        setPages(prevPages => prevPages.map(pg => {
-          if (!pg.slots.some(s => s.id === dragState.slotId)) return pg;
-
-          return {
-            ...pg,
-            slots: pg.slots.map(s => {
-              if (s.id === dragState.slotId) {
-                let updatedX = s.x;
-                let updatedY = s.y;
-                let updatedW = s.width;
-                let updatedH = s.height;
-
-                // Mode 1: FREE POSITION MOVE (Drag slot anywhere X, Y with header clearance)
-                if (dragState.mode === 'move') {
-                  const pgMetrics = getPageHeaderMetrics(pg, currentEditionInfo.city, archiveDate);
-                  updatedX = Math.max(0, dragState.startX + deltaX);
-                  updatedY = Math.max(pgMetrics.totalTopOffset, dragState.startY + deltaY);
-                }
-
-                // Mode 2: RESIZE WIDTH (1px to Npx)
-                if (dragState.mode === 'resize-w' || dragState.mode === 'resize-corner') {
-                  updatedW = Math.max(1, dragState.startW + deltaX);
-                }
-
-                // Mode 3: RESIZE HEIGHT (1px to Npx)
-                if (dragState.mode === 'resize-h' || dragState.mode === 'resize-corner') {
-                  updatedH = Math.max(1, dragState.startH + deltaY);
-                }
-
-                // Mode 4: DRAG PHOTO FREELY & SMOOTHLY ANYWHERE INSIDE CARD
-                if (dragState.mode === 'drag-card-img') {
-                  const startPxX = dragState.startImgPxX ?? 0;
-                  const startPxY = dragState.startImgPxY ?? 0;
-
-                  const cardContentW = Math.max(100, s.width - 24);
-                  const imgW = s.imageWidth || 180;
-                  const imgH = s.imageHeight || 140;
-                  const maxPxX = Math.max(0, cardContentW - imgW);
-                  const maxPxY = Math.max(0, s.height - imgH - 40);
-
-                  const newPxX = Math.max(0, Math.min(maxPxX, Math.round(startPxX + deltaX)));
-                  const newPxY = Math.max(0, Math.min(maxPxY, Math.round(startPxY + deltaY)));
-
-                  let alignName: 'Left' | 'Center' | 'Right' = 'Center';
-                  if (newPxX <= 20) {
-                    alignName = 'Left';
-                  } else if (newPxX >= maxPxX - 20) {
-                    alignName = 'Right';
-                  } else {
-                    alignName = 'Center';
-                  }
-
-                  let vertAlign: 'top' | 'middle' | 'bottom' = s.imageVertAlign || 'top';
-                  if (maxPxY > 60) {
-                    const yRatio = newPxY / maxPxY;
-                    if (yRatio > 0.7) vertAlign = 'bottom';
-                    else if (yRatio > 0.35) vertAlign = 'middle';
-                    else vertAlign = 'top';
-                  }
-
-                  return {
-                    ...s,
-                    imgPxX: newPxX,
-                    imgPxY: newPxY,
-                    imageAlignment: alignName,
-                    imageAlign: alignName,
-                    imageVertAlign: vertAlign
-                  };
-                }
-
-                // Mode 5: RESIZE IMAGE CORNER (WIDTH & HEIGHT)
-                if (dragState.mode === 'resize-img-corner') {
-                  const startW = dragState.startImgW || s.imageWidth || 180;
-                  const startH = dragState.startImgH || s.imageHeight || 140;
-                  const cardContentW = Math.max(100, s.width - 24);
-                  const newW = Math.max(30, Math.min(cardContentW, Math.round(startW + deltaX)));
-                  const newH = Math.max(30, Math.round(startH + deltaY));
-                  return {
-                    ...s,
-                    imageWidth: newW,
-                    imageHeight: newH
-                  };
-                }
-
-                // Mode 6: RESIZE IMAGE WIDTH ONLY
-                if (dragState.mode === 'resize-img-w') {
-                  const startW = dragState.startImgW || s.imageWidth || 180;
-                  const cardContentW = Math.max(100, s.width - 24);
-                  const newW = Math.max(30, Math.min(cardContentW, Math.round(startW + deltaX)));
-                  return {
-                    ...s,
-                    imageWidth: newW
-                  };
-                }
-
-                // Mode 7: RESIZE IMAGE HEIGHT ONLY
-                if (dragState.mode === 'resize-img-h') {
-                  const startH = dragState.startImgH || s.imageHeight || 140;
-                  const newH = Math.max(30, Math.round(startH + deltaY));
-                  return {
-                    ...s,
-                    imageHeight: newH
-                  };
-                }
-
-                return {
-                  ...s,
-                  x: updatedX,
-                  y: updatedY,
-                  width: updatedW,
-                  height: updatedH
-                };
-              }
-              return s;
-            })
-          };
-        }));
-      });
-    };
-
-    const handleMouseUp = () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      if (dragState) {
-        setPages(prevPages => {
-          const currentPageObj = prevPages.find(p => p.slots.some(s => s.id === dragState.slotId));
-          const draggedSlotObj = currentPageObj?.slots.find(s => s.id === dragState.slotId);
-          if (draggedSlotObj) {
-            setFormX(draggedSlotObj.x);
-            setFormY(draggedSlotObj.y);
-            setFormW(draggedSlotObj.width);
-            setFormH(draggedSlotObj.height);
-            if (draggedSlotObj.imgPxX !== undefined) setFormImgPxX(draggedSlotObj.imgPxX);
-            if (draggedSlotObj.imgPxY !== undefined) setFormImgPxY(draggedSlotObj.imgPxY);
-            if (draggedSlotObj.imageAlignment) setFormImageAlign(draggedSlotObj.imageAlignment);
-            if (draggedSlotObj.imageVertAlign) setFormImageVertAlign(draggedSlotObj.imageVertAlign);
-            if (draggedSlotObj.imageWidth !== undefined) setFormImageWidth(draggedSlotObj.imageWidth);
-            if (draggedSlotObj.imageHeight !== undefined) setFormImageHeight(draggedSlotObj.imageHeight);
-          }
-          return prevPages;
-        });
-      }
-      setDragState(null);
-    };
-
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
-
     return () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
+      dragMoveCleanupRef.current?.();
+      dragMoveCleanupRef.current = null;
     };
-  }, [dragState, activePageId, activeSlotId, canvasZoom]);
+  }, []);
 
   // KEYBOARD ARROW CONTROLS FOR PIXEL-PERFECT SMOOTH MOVEMENT (LEFT, RIGHT, UP, DOWN)
   useEffect(() => {
@@ -1955,14 +1836,12 @@ function FullStudioInner() {
     slot: EPaperSlotData,
     mode: 'move' | 'resize-w' | 'resize-h' | 'resize-corner' | 'drag-card-img' | 'resize-img-corner' | 'resize-img-w' | 'resize-img-h'
   ) => {
+    if (e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
-    setActiveSlotId(slot.id);
 
-    const parentPg = pages.find(p => p.slots.some(s => s.id === slot.id));
-    if (parentPg && parentPg.id !== activePageId) {
-      setActivePageId(parentPg.id);
-    }
+    // Always immediately select clicked slot so border & right inspector update instantly
+    handleSelectSlot(slot);
 
     const cardContentW = Math.max(100, slot.width - 24);
     const imgW = slot.imageWidth || 180;
@@ -1979,7 +1858,7 @@ function FullStudioInner() {
     }
     const initialPxY = slot.imgPxY ?? 0;
 
-    setDragState({
+    const dragSnapshot = {
       mode,
       slotId: slot.id,
       startMouseX: e.clientX,
@@ -1992,7 +1871,142 @@ function FullStudioInner() {
       startImgPxY: initialPxY,
       startImgW: slot.imageWidth || 180,
       startImgH: slot.imageHeight || 140
-    });
+    };
+
+    // Clean up any leftover listener first
+    dragMoveCleanupRef.current?.();
+    let rafId: number | null = null;
+    let hasExceededThreshold = mode !== 'move';
+    let lastUpdatedSlot: Partial<EPaperSlotData> | null = null;
+
+    const onWindowMouseMove = (moveEvent: MouseEvent) => {
+      const rawDx = moveEvent.clientX - dragSnapshot.startMouseX;
+      const rawDy = moveEvent.clientY - dragSnapshot.startMouseY;
+
+      if (!hasExceededThreshold) {
+        if (Math.hypot(rawDx, rawDy) < 4) return;
+        hasExceededThreshold = true;
+        setDragState(dragSnapshot);
+      }
+
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        const deltaX = rawDx / (canvasZoom || 1);
+        const deltaY = rawDy / (canvasZoom || 1);
+
+        setPages(prevPages => prevPages.map(pg => {
+          if (!pg.slots.some(s => s.id === dragSnapshot.slotId)) return pg;
+
+          return {
+            ...pg,
+            slots: pg.slots.map(s => {
+              if (s.id !== dragSnapshot.slotId) return s;
+
+              let updatedX = s.x;
+              let updatedY = s.y;
+              let updatedW = s.width;
+              let updatedH = s.height;
+
+              if (dragSnapshot.mode === 'move') {
+                const pgMetrics = getPageHeaderMetrics(pg, currentEditionInfo.city, archiveDate);
+                updatedX = Math.max(0, Math.round(dragSnapshot.startX + deltaX));
+                updatedY = Math.max(pgMetrics.totalTopOffset, Math.round(dragSnapshot.startY + deltaY));
+              }
+              if (dragSnapshot.mode === 'resize-w' || dragSnapshot.mode === 'resize-corner') {
+                updatedW = Math.max(40, Math.round(dragSnapshot.startW + deltaX));
+              }
+              if (dragSnapshot.mode === 'resize-h' || dragSnapshot.mode === 'resize-corner') {
+                updatedH = Math.max(40, Math.round(dragSnapshot.startH + deltaY));
+              }
+
+              if (dragSnapshot.mode === 'drag-card-img') {
+                const startPxX = dragSnapshot.startImgPxX ?? 0;
+                const startPxY = dragSnapshot.startImgPxY ?? 0;
+                const cw = Math.max(100, s.width - 24);
+                const iw = s.imageWidth || 180;
+                const ih = s.imageHeight || 140;
+                const mx = Math.max(0, cw - iw);
+                const my = Math.max(0, s.height - ih - 40);
+                const newPxX = Math.max(0, Math.min(mx, Math.round(startPxX + deltaX)));
+                const newPxY = Math.max(0, Math.min(my, Math.round(startPxY + deltaY)));
+                let alignName: 'Left' | 'Center' | 'Right' = 'Center';
+                if (newPxX <= 20) alignName = 'Left';
+                else if (newPxX >= mx - 20) alignName = 'Right';
+                let vertAlign: 'top' | 'middle' | 'bottom' = s.imageVertAlign || 'top';
+                if (my > 60) {
+                  const yRatio = newPxY / my;
+                  if (yRatio > 0.7) vertAlign = 'bottom';
+                  else if (yRatio > 0.35) vertAlign = 'middle';
+                  else vertAlign = 'top';
+                }
+                const nextSlot = { ...s, imgPxX: newPxX, imgPxY: newPxY, imageAlignment: alignName, imageAlign: alignName, imageVertAlign: vertAlign };
+                lastUpdatedSlot = nextSlot;
+                return nextSlot;
+              }
+
+              if (dragSnapshot.mode === 'resize-img-corner') {
+                const cw = Math.max(100, s.width - 24);
+                const newW = Math.max(30, Math.min(cw, Math.round((dragSnapshot.startImgW || 180) + deltaX)));
+                const newH = Math.max(30, Math.round((dragSnapshot.startImgH || 140) + deltaY));
+                const nextSlot = { ...s, imageWidth: newW, imageHeight: newH };
+                lastUpdatedSlot = nextSlot;
+                return nextSlot;
+              }
+
+              if (dragSnapshot.mode === 'resize-img-w') {
+                const cw = Math.max(100, s.width - 24);
+                const newW = Math.max(30, Math.min(cw, Math.round((dragSnapshot.startImgW || 180) + deltaX)));
+                const nextSlot = { ...s, imageWidth: newW };
+                lastUpdatedSlot = nextSlot;
+                return nextSlot;
+              }
+
+              if (dragSnapshot.mode === 'resize-img-h') {
+                const newH = Math.max(30, Math.round((dragSnapshot.startImgH || 140) + deltaY));
+                const nextSlot = { ...s, imageHeight: newH };
+                lastUpdatedSlot = nextSlot;
+                return nextSlot;
+              }
+
+              const nextSlot = { ...s, x: updatedX, y: updatedY, width: updatedW, height: updatedH };
+              lastUpdatedSlot = nextSlot;
+              return nextSlot;
+            })
+          };
+        }));
+      });
+    };
+
+    const cleanup = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('mousemove', onWindowMouseMove);
+      window.removeEventListener('mouseup', onWindowMouseUp);
+      dragMoveCleanupRef.current = null;
+    };
+
+    const onWindowMouseUp = () => {
+      cleanup();
+      setDragState(null);
+      if (lastUpdatedSlot) {
+        if (lastUpdatedSlot.x !== undefined) setFormX(lastUpdatedSlot.x);
+        if (lastUpdatedSlot.y !== undefined) setFormY(lastUpdatedSlot.y);
+        if (lastUpdatedSlot.width !== undefined) setFormW(lastUpdatedSlot.width);
+        if (lastUpdatedSlot.height !== undefined) setFormH(lastUpdatedSlot.height);
+        if (lastUpdatedSlot.imgPxX !== undefined) setFormImgPxX(lastUpdatedSlot.imgPxX);
+        if (lastUpdatedSlot.imgPxY !== undefined) setFormImgPxY(lastUpdatedSlot.imgPxY);
+        if (lastUpdatedSlot.imageAlignment) setFormImageAlign(lastUpdatedSlot.imageAlignment);
+        if (lastUpdatedSlot.imageVertAlign) setFormImageVertAlign(lastUpdatedSlot.imageVertAlign);
+        if (lastUpdatedSlot.imageWidth !== undefined) setFormImageWidth(lastUpdatedSlot.imageWidth);
+        if (lastUpdatedSlot.imageHeight !== undefined) setFormImageHeight(lastUpdatedSlot.imageHeight);
+      }
+    };
+
+    dragMoveCleanupRef.current = cleanup;
+    window.addEventListener('mousemove', onWindowMouseMove);
+    window.addEventListener('mouseup', onWindowMouseUp);
+    if (hasExceededThreshold) {
+      setDragState(dragSnapshot);
+    }
   };
 
   const triggerToast = (msg: string) => {
@@ -3271,6 +3285,17 @@ function FullStudioInner() {
                     top: `${safeSlotY}px`,
                     width: `${s.width}px`,
                     height: `${s.height}px`,
+                    zIndex: isBeingDragged ? 45 : (isSelected ? 35 : 15),
+                    pointerEvents: 'auto',
+                    outline: isSelected
+                      ? '2.5px solid #dc2626'
+                      : showSlotGuides
+                        ? '1.5px dashed rgba(100, 116, 139, 0.75)'
+                        : undefined,
+                    outlineOffset: '-1px',
+                    boxShadow: isSelected
+                      ? '0 0 0 4px rgba(220, 38, 38, 0.22), 0 18px 36px -8px rgba(15, 23, 42, 0.22)'
+                      : undefined,
                     willChange: isBeingDragged ? 'left, top, width, height' : undefined,
                     transition: isBeingDragged ? 'none' : 'box-shadow 0.15s ease'
                   };
@@ -3280,7 +3305,10 @@ function FullStudioInner() {
                       <div
                         key={s.id}
                         onMouseDown={(e) => handleStartDrag(e, s, 'move')}
-                        onClick={() => handleSelectSlot(s)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelectSlot(s);
+                        }}
                         style={slotStyle}
                         className={`p-3.5 bg-amber-100/90 rounded-xl border-2 border-amber-400 text-center space-y-1 transition-shadow cursor-move relative overflow-hidden group select-none print:border-none print:shadow-none ${isSelected ? 'ring-4 ring-red-600/40 border-red-600 z-30 shadow-2xl' : 'z-10'
                           }`}
@@ -3337,7 +3365,10 @@ function FullStudioInner() {
                     <div
                       key={s.id}
                       onMouseDown={(e) => handleStartDrag(e, s, 'move')}
-                      onClick={() => handleSelectSlot(s)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSelectSlot(s);
+                      }}
                       style={slotStyle}
                       className={`cursor-move relative group select-none print:border-none print:shadow-none ${isBeingDragged ? 'transition-none cursor-grabbing z-40' : 'transition-colors duration-150'
                         } ${isSelected
@@ -4873,5 +4904,18 @@ function FullStudioInner() {
 }
 
 export default function BroadsheetStudioPage() {
-  return <FullStudioInner />;
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-slate-950 flex items-center justify-center text-white font-sans">
+          <div className="flex items-center space-x-3 text-sm font-semibold">
+            <div className="w-5 h-5 border-2 border-red-600 border-t-transparent rounded-full animate-spin"></div>
+            <span>Loading Free Canvas Studio Engine...</span>
+          </div>
+        </div>
+      }
+    >
+      <FullStudioInner />
+    </Suspense>
+  );
 }

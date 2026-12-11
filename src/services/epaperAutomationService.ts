@@ -22,6 +22,9 @@ export interface AutomationConfig {
   targetCity: string;
   totalPages: number;
   autoPublish: boolean;
+  rollingCurationEnabled?: boolean;
+  curationIntervalHours?: number;
+  lastCuratedAt?: string | null;
   createdAt?: string;
   updatedAt?: string;
   blueprints: PageBlueprint[];
@@ -32,7 +35,7 @@ export interface ScheduleJobLog {
   configId?: number;
   editionSlug: string;
   targetDate: string;
-  status: 'GENERATING' | 'AWAITING_APPROVAL' | 'PUBLISHED' | 'FAILED' | string;
+  status: 'GENERATING' | 'CURATING' | 'AWAITING_APPROVAL' | 'PUBLISHED' | 'FAILED' | string;
   pagesGenerated: number;
   totalPages: number;
   errorMessage?: string | null;
@@ -96,6 +99,8 @@ export const epaperAutomationService = {
     scheduleTime?: string;
     targetCity?: string;
     autoPublish?: boolean;
+    rollingCurationEnabled?: boolean;
+    curationIntervalHours?: number;
     blueprints?: PageBlueprint[];
   }): Promise<AutomationConfig> {
     const endpoint = ENDPOINTS.epaper.updateAutomationConfig;
@@ -131,9 +136,6 @@ export const epaperAutomationService = {
   },
 
   /**
-   * Manually trigger full edition generation
-   */
-  /**
    * Delete a job execution log (and optionally clear draft issue)
    */
   async deleteHistory(id: string | number, deleteIssue: boolean = true): Promise<any> {
@@ -150,16 +152,23 @@ export const epaperAutomationService = {
     return json.data;
   },
 
-  async triggerGeneration(editionSlug: string = 'patna-main', targetDate?: string): Promise<any> {
+  /**
+   * Manually trigger full edition generation or rolling 2h curation
+   */
+  async triggerGeneration(
+    editionSlug: string = 'patna-main',
+    targetDate?: string,
+    mode: 'full' | 'rolling' = 'full'
+  ): Promise<any> {
     const endpoint = ENDPOINTS.epaper.automationTrigger;
-    const url = getCleanUrl(`${API_BASE_URL}${endpoint}`);
+    const url = `${getCleanUrl(`${API_BASE_URL}${endpoint}`)}?async=true`;
     const res = await fetch(url, {
       method: 'POST',
       headers: getAuthHeaders(),
       body: JSON.stringify({
         editionSlug,
         targetDate: targetDate || new Date().toISOString().split('T')[0],
-        async: true
+        mode
       })
     });
     const json = await res.json();

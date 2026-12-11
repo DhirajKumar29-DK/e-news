@@ -4,6 +4,7 @@ import { apiRequest } from './api';
 export type ArticleStatusType =
   | 'PUBLISHED'
   | 'DRAFT'
+  | 'SCHEDULED'
   | 'PENDING_REVIEW'
   | 'NEEDS_REVISION'
   | 'APPROVED'
@@ -47,6 +48,15 @@ export interface ArticleData {
   submittedAt?: string | null;
   reviewedAt?: string | null;
   reviewedBy?: string | null;
+  isAiAggregated?: boolean;
+  sourceType?: string | null;
+  sourceName?: string | null;
+  sourceUrl?: string | null;
+  verificationStatus?: string | null;
+  credibilityScore?: number | null;
+  verificationNotes?: string | null;
+  scheduledPublishAt?: string | null;
+  clusterId?: string | null;
   reporter?: {
     id: string;
     name: string;
@@ -76,6 +86,7 @@ export interface ArticlesQuery {
   isTrending?: boolean;
   reporterId?: string;
   reviewQueue?: boolean | string;
+  excludeUnreviewed?: boolean | string;
   page?: number;
   limit?: number;
   sortBy?: string;
@@ -104,6 +115,8 @@ export interface ReviewQueueResponse {
     pendingReview: number;
     needsRevision: number;
     rejected?: number;
+    scheduled?: number;
+    aiDraftsPending?: number;
     total?: number;
   };
 }
@@ -217,6 +230,7 @@ export const articleService = {
     if (query.search) params.append('search', query.search);
     if (query.reporterId) params.append('reporterId', query.reporterId);
     if (typeof query.reviewQueue !== 'undefined') params.append('reviewQueue', String(query.reviewQueue));
+    if (typeof query.excludeUnreviewed !== 'undefined') params.append('excludeUnreviewed', String(query.excludeUnreviewed));
     if (typeof query.isLeadStory !== 'undefined') params.append('isLeadStory', String(query.isLeadStory));
     if (typeof query.isTrending !== 'undefined') params.append('isTrending', String(query.isTrending));
     if (query.page) params.append('page', String(query.page));
@@ -275,11 +289,12 @@ export const articleService = {
   },
 
   // 6. Editorial Review Queue (Admin Only)
-  async getReviewQueue(query: { page?: number; limit?: number; status?: string } = {}): Promise<ReviewQueueResponse> {
+  async getReviewQueue(query: { page?: number; limit?: number; status?: string; sourceOrigin?: 'ALL' | 'AI' | 'REPORTER' } = {}): Promise<ReviewQueueResponse> {
     const params = new URLSearchParams();
     if (query.page) params.append('page', String(query.page));
     if (query.limit) params.append('limit', String(query.limit));
     if (query.status) params.append('status', query.status);
+    if (query.sourceOrigin) params.append('sourceOrigin', query.sourceOrigin);
 
     const res = await apiRequest<{ success: boolean; data: ReviewQueueResponse }>(
       `/articles/review/queue?${params.toString()}`
@@ -287,15 +302,16 @@ export const articleService = {
     return res.data;
   },
 
-  // 7. Admin Review Action (Publish, Request Revision, Reject, Unpublish)
+  // 7. Admin Review Action (Publish, Schedule, Request Revision, Reject, Unpublish)
   async reviewArticle(
     id: string,
     reviewData: {
-      action: 'PUBLISH' | 'APPROVE' | 'REQUEST_REVISION' | 'REJECT' | 'UNPUBLISH';
+      action: 'PUBLISH' | 'SCHEDULE' | 'APPROVE' | 'REQUEST_REVISION' | 'REJECT' | 'UNPUBLISH';
       feedback?: string;
       category?: string;
       isLeadStory?: boolean;
       isTrending?: boolean;
+      scheduledPublishAt?: string;
     }
   ): Promise<ArticleData> {
     const res = await apiRequest<{ success: boolean; data: ArticleData }>(`/articles/${id}/review`, {

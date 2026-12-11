@@ -19,9 +19,15 @@ import Script from 'next/script';
 
 interface ArticleClientViewProps {
   initialArticle?: ArticleData | null;
+  initialRelated?: any[];
+  initialTopNews?: any[];
 }
 
-export default function ArticleClientView({ initialArticle }: ArticleClientViewProps) {
+export default function ArticleClientView({
+  initialArticle,
+  initialRelated,
+  initialTopNews,
+}: ArticleClientViewProps) {
   const params = useParams();
   const router = useRouter();
   const { t } = useLanguage();
@@ -30,8 +36,8 @@ export default function ArticleClientView({ initialArticle }: ArticleClientViewP
 
   const [isLoadingArticle, setIsLoadingArticle] = useState(!initialArticle);
   const [dynamicArticle, setDynamicArticle] = useState<ArticleData | null>(initialArticle || null);
-  const [dynamicRelated, setDynamicRelated] = useState<any[]>([]);
-  const [sidebarTopNews, setSidebarTopNews] = useState<any[]>([]);
+  const [dynamicRelated, setDynamicRelated] = useState<any[]>(initialRelated || []);
+  const [sidebarTopNews, setSidebarTopNews] = useState<any[]>(initialTopNews || []);
   const [latestVideos, setLatestVideos] = useState<VideoData[]>([]);
   const [shouldAutoPlay, setShouldAutoPlay] = useState(false);
 
@@ -45,7 +51,11 @@ export default function ArticleClientView({ initialArticle }: ArticleClientViewP
   useEffect(() => {
     if (typeof window === 'undefined' || !dynamicArticle) return;
 
+    const hasTwitterEmbeds = () => document.querySelectorAll('blockquote.twitter-tweet').length > 0;
+    if (!hasTwitterEmbeds()) return;
+
     const renderTwitter = () => {
+      if (!hasTwitterEmbeds()) return;
       const twttr = (window as any).twttr;
       if (!twttr || !twttr.widgets) {
         if (!document.getElementById('twitter-wjs')) {
@@ -143,9 +153,9 @@ export default function ArticleClientView({ initialArticle }: ArticleClientViewP
     }
 
     const currentArt = dynamicArticle || initialArticle;
-    if (currentArt) {
+    if (currentArt && initialRelated === undefined) {
       const cat = currentArt.category ? currentArt.category.toLowerCase() : undefined;
-      // Fetch real related articles from DB
+      // Fetch real related articles from DB only if SSR did not prefetch them
       articleService.getArticles({ category: cat, limit: 6 })
         .then(res => {
           if (res && res.articles) {
@@ -166,31 +176,33 @@ export default function ArticleClientView({ initialArticle }: ArticleClientViewP
         .catch(() => {});
     }
 
-    // Fetch dynamic top news for right sidebar
-    articleService.getArticles({ isTrending: true, limit: 5 })
-      .then(res => {
-        if (res && res.articles && res.articles.length > 0) {
-          setSidebarTopNews(res.articles.slice(0, 5).map(a => ({
-            id: a.slug || a.id,
-            title: a.title,
-            category: a.category
-          })));
-        } else {
-          // Fallback to recent published articles from DB
-          articleService.getArticles({ limit: 5, sortBy: 'publishedAt', sortOrder: 'desc' })
-            .then(recentRes => {
-              if (recentRes && recentRes.articles) {
-                setSidebarTopNews(recentRes.articles.slice(0, 5).map(a => ({
-                  id: a.slug || a.id,
-                  title: a.title,
-                  category: a.category
-                })));
-              }
-            })
-            .catch(() => {});
-        }
-      })
-      .catch(() => {});
+    // Fetch dynamic top news for right sidebar only if SSR did not prefetch them
+    if (initialTopNews === undefined) {
+      articleService.getArticles({ isTrending: true, limit: 5 })
+        .then(res => {
+          if (res && res.articles && res.articles.length > 0) {
+            setSidebarTopNews(res.articles.slice(0, 5).map(a => ({
+              id: a.slug || a.id,
+              title: a.title,
+              category: a.category
+            })));
+          } else {
+            // Fallback to recent published articles from DB
+            articleService.getArticles({ limit: 5, sortBy: 'publishedAt', sortOrder: 'desc' })
+              .then(recentRes => {
+                if (recentRes && recentRes.articles) {
+                  setSidebarTopNews(recentRes.articles.slice(0, 5).map(a => ({
+                    id: a.slug || a.id,
+                    title: a.title,
+                    category: a.category
+                  })));
+                }
+              })
+              .catch(() => {});
+          }
+        })
+        .catch(() => {});
+    }
 
     // Fetch dynamic latest videos for sidebar (strictly regular news videos, exclude shorts)
     videoService.getVideos({ limit: 12, status: 'PUBLISHED', sortBy: 'publishedAt', sortOrder: 'desc' })
@@ -312,7 +324,7 @@ export default function ArticleClientView({ initialArticle }: ArticleClientViewP
   // Full-page Loading Skeleton (Only if no initialArticle provided)
   if (isLoadingArticle && !activeArticle) {
     return (
-      <main className="min-h-screen flex flex-col bg-brand-paper dark:bg-brand-dark-bg text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200">
+      <main className="min-h-screen flex flex-col bg-brand-paper dark:bg-brand-dark-bg text-slate-900 dark:text-slate-100 font-sans">
         <Header
           onOpenSearch={() => setIsSearchOpen(true)}
           activeCategory="all"
@@ -406,7 +418,7 @@ export default function ArticleClientView({ initialArticle }: ArticleClientViewP
   // Not Found State
   if (!activeArticle) {
     return (
-      <main className="min-h-screen flex flex-col bg-brand-paper dark:bg-brand-dark-bg text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200">
+      <main className="min-h-screen flex flex-col bg-brand-paper dark:bg-brand-dark-bg text-slate-900 dark:text-slate-100 font-sans">
         <Header
           onOpenSearch={() => setIsSearchOpen(true)}
           activeCategory="all"
@@ -484,7 +496,7 @@ export default function ArticleClientView({ initialArticle }: ArticleClientViewP
   })();
 
   return (
-    <main className="min-h-screen flex flex-col bg-brand-paper dark:bg-brand-dark-bg text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200">
+    <main className="min-h-screen flex flex-col bg-brand-paper dark:bg-brand-dark-bg text-slate-900 dark:text-slate-100 font-sans">
       
       {/* Top Header */}
       <Header

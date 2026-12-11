@@ -29,25 +29,45 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
   const [language, setLanguageState] = useState<Language>('hi');
   const [edition, setEditionState] = useState<Edition>('national');
   const [isTranslating, setIsTranslating] = useState<boolean>(false);
+  const [hasResolvedInitialLang, setHasResolvedInitialLang] = useState(false);
   const pathname = usePathname();
   const scriptLoadedRef = useRef(false);
+
+  const applyHtmlLanguageClass = (targetLang: Language, currentPath?: string | null) => {
+    if (typeof document === 'undefined') return;
+    if (currentPath?.startsWith('/admin') || currentPath?.startsWith('/epaper')) {
+      document.documentElement.classList.remove('lang-hi', 'lang-en');
+      return;
+    }
+    document.documentElement.classList.remove('lang-hi', 'lang-en');
+    document.documentElement.classList.add(targetLang === 'en' ? 'lang-en' : 'lang-hi');
+  };
 
   // Initialize language from localStorage or cookies on client mount
   useEffect(() => {
     try {
       const saved = localStorage.getItem('vartiq_lang') as Language | null;
       const cookies = document.cookie;
+      let resolved: Language = 'hi';
       if (saved === 'en' || saved === 'hi') {
-        setLanguageState(saved);
+        resolved = saved;
       } else if (cookies.includes('googtrans=/auto/en')) {
-        setLanguageState('en');
-      } else {
-        setLanguageState('hi');
+        resolved = 'en';
       }
+      setLanguageState(resolved);
+      applyHtmlLanguageClass(resolved, pathname);
     } catch {
       // ignore
+    } finally {
+      setHasResolvedInitialLang(true);
     }
   }, []);
+
+  useEffect(() => {
+    if (hasResolvedInitialLang) {
+      applyHtmlLanguageClass(language, pathname);
+    }
+  }, [language, pathname, hasResolvedInitialLang]);
 
   // Actively remove any injected Google Translate top banners and reset body top offset
   useEffect(() => {
@@ -79,18 +99,19 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
     return () => observer.disconnect();
   }, []);
 
-  // Setup Google Translate hidden element and script
+  // Setup Google Translate hidden element and script ONLY when English translation is needed
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !hasResolvedInitialLang) return;
 
-    // Do NOT initialize or load script on Admin routes
-    if (pathname?.startsWith('/admin')) {
-      // Clear googtrans cookie to prevent browser from auto-translating admin
-      document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-      const host = window.location.hostname;
-      document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; domain=${host}; path=/;`;
-      if (document.documentElement.classList.contains('translated-ltr')) {
-        document.documentElement.classList.remove('translated-ltr');
+    // Do NOT initialize or load script on Admin/EPaper routes or in default Hindi mode
+    if (pathname?.startsWith('/admin') || pathname?.startsWith('/epaper') || language !== 'en') {
+      if (pathname?.startsWith('/admin') || pathname?.startsWith('/epaper') || language === 'hi') {
+        document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+        const host = window.location.hostname;
+        document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; domain=${host}; path=/;`;
+        if (document.documentElement.classList.contains('translated-ltr')) {
+          document.documentElement.classList.remove('translated-ltr');
+        }
       }
       return;
     }
@@ -120,26 +141,38 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
       document.body.appendChild(script);
       scriptLoadedRef.current = true;
     }
-  }, [pathname]);
+  }, [pathname, language, hasResolvedInitialLang]);
 
   // Sync translation across client-side page route transitions
   useEffect(() => {
     // NEVER translate or sync when on Admin routes or EPaper routes
-    if (pathname?.startsWith('/admin') || pathname?.startsWith('/epaper')) {
+    if (!hasResolvedInitialLang || pathname?.startsWith('/admin') || pathname?.startsWith('/epaper')) {
       return;
     }
 
     if (language === 'en') {
-      const timer = setTimeout(() => {
+      let attempts = 0;
+      const syncEn = () => {
         const select = document.querySelector('.goog-te-combo') as HTMLSelectElement | null;
-        if (select && select.value !== 'en') {
-          select.value = 'en';
-          select.dispatchEvent(new Event('change'));
+        if (select) {
+          if (select.value !== 'en') {
+            select.value = 'en';
+            select.dispatchEvent(new Event('change'));
+          }
+          return true;
         }
-      }, 350);
-      return () => clearTimeout(timer);
+        return false;
+      };
+      if (syncEn()) return;
+      const interval = setInterval(() => {
+        attempts++;
+        if (syncEn() || attempts > 12) {
+          clearInterval(interval);
+        }
+      }, 100);
+      return () => clearInterval(interval);
     }
-  }, [pathname, language]);
+  }, [pathname, language, hasResolvedInitialLang]);
 
   const setCookiesForLanguage = (targetLang: Language) => {
     try {
@@ -179,10 +212,14 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
       };
 
       if (!triggerCombo()) {
+        if (targetLang === 'hi') {
+          setIsTranslating(false);
+          return;
+        }
         let attempts = 0;
         const interval = setInterval(() => {
           attempts++;
-          if (triggerCombo() || attempts > 7) {
+          if (triggerCombo() || attempts > 15) {
             clearInterval(interval);
             setIsTranslating(false);
           }
@@ -227,9 +264,9 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
       t,
       supportedLanguages: SUPPORTED_LANGUAGES
     }}>
-      <div className={language === 'hi' ? 'lang-hi' : 'lang-en'}>
-        {/* Invisible Google Translate Mount Element (omitted on admin routes) */}
-        {!pathname?.startsWith('/admin') && (
+      <div>
+        {/* Invisible Google Translate Mount Element (omitted on admin and epaper routes) */}
+        {!pathname?.startsWith('/admin') && !pathname?.startsWith('/epaper') && (
           <div id="google_translate_element" aria-hidden="true" />
         )}
         {children}

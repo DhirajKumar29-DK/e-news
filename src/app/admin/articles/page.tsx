@@ -61,6 +61,7 @@ function AdminArticlesListContent() {
         category: selectedCategory,
         status: selectedStatus,
         search: searchQuery,
+        excludeUnreviewed: true,
         page,
         limit
       });
@@ -248,6 +249,7 @@ function AdminArticlesListContent() {
               >
                 <option value="all">All Status</option>
                 <option value="PUBLISHED">Published</option>
+                <option value="SCHEDULED">Scheduled</option>
                 <option value="DRAFT">Draft</option>
               </select>
             </div>
@@ -385,9 +387,11 @@ function AdminArticlesListContent() {
                           <span className={`inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                             item.status === 'PUBLISHED'
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : item.status === 'SCHEDULED'
+                              ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
                               : 'bg-amber-50 text-amber-700 border border-amber-200'
                           }`}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${item.status === 'PUBLISHED' ? 'bg-emerald-500' : 'bg-amber-500'}`}></span>
+                            <span className={`w-1.5 h-1.5 rounded-full ${item.status === 'PUBLISHED' ? 'bg-emerald-500' : item.status === 'SCHEDULED' ? 'bg-indigo-500' : 'bg-amber-500'}`}></span>
                             <span>{item.status}</span>
                           </span>
                         </td>

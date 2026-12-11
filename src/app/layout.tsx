@@ -1,9 +1,88 @@
 import type { Metadata, Viewport } from 'next';
+import {
+  Inter,
+  Merriweather,
+  Noto_Sans_Devanagari,
+  Noto_Serif_Devanagari,
+  Plus_Jakarta_Sans,
+  Mukta,
+  Poppins,
+  Rozha_One,
+} from 'next/font/google';
 import './globals.css';
 import { LanguageProvider } from '@/context/LanguageContext';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { CapacitorBridge, GlobalMobileBottomNav, PullToRefresh, NotificationPermissionModal } from '@/components/common';
 import { SITE_URL } from '@/config/env';
+
+const inter = Inter({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800', '900'],
+  variable: '--font-inter',
+  display: 'swap',
+});
+
+const merriweather = Merriweather({
+  subsets: ['latin'],
+  weight: ['400', '700', '900'],
+  variable: '--font-merriweather',
+  display: 'swap',
+});
+
+const notoSansDevanagari = Noto_Sans_Devanagari({
+  subsets: ['devanagari', 'latin'],
+  weight: ['400', '500', '600', '700', '800', '900'],
+  variable: '--font-noto-sans-devanagari',
+  display: 'swap',
+});
+
+const notoSerifDevanagari = Noto_Serif_Devanagari({
+  subsets: ['devanagari', 'latin'],
+  weight: ['400', '600', '700', '900'],
+  variable: '--font-noto-serif-devanagari',
+  display: 'swap',
+});
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-plus-jakarta',
+  display: 'swap',
+});
+
+const mukta = Mukta({
+  subsets: ['devanagari', 'latin'],
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-mukta',
+  display: 'swap',
+});
+
+const poppins = Poppins({
+  subsets: ['latin'],
+  weight: ['500', '600', '700', '800'],
+  variable: '--font-poppins',
+  display: 'swap',
+});
+
+const rozhaOne = Rozha_One({
+  subsets: ['devanagari', 'latin'],
+  weight: '400',
+  variable: '--font-rozha-one',
+  display: 'swap',
+});
+
+const fontVariables = [
+  inter.variable,
+  merriweather.variable,
+  notoSansDevanagari.variable,
+  notoSerifDevanagari.variable,
+  plusJakartaSans.variable,
+  mukta.variable,
+  poppins.variable,
+  rozhaOne.variable,
+].join(' ');
+
+const prePaintThemeAndLangScript = `(function(){try{var t=localStorage.getItem('e_news_theme');var d=t==='dark'||(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d){document.documentElement.classList.add('dark');}else{document.documentElement.classList.remove('dark');}var p=window.location.pathname||'';if(p.indexOf('/admin')===0||p.indexOf('/epaper')===0){document.documentElement.classList.remove('lang-hi','lang-en');return;}var l=localStorage.getItem('vartiq_lang');if(l!=='en'&&l!=='hi'){l=document.cookie.indexOf('googtrans=/auto/en')!==-1?'en':'hi';}document.documentElement.classList.remove('lang-hi','lang-en');document.documentElement.classList.add(l==='en'?'lang-en':'lang-hi');}catch(e){}})();`;
 
 const siteUrl = SITE_URL;
 
@@ -128,14 +207,9 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={fontVariables} suppressHydrationWarning>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Merriweather:wght@400;700;900&family=Mukta:wght@400;500;600;700;800&family=Noto+Serif+Devanagari:wght@400;600;700;900&family=Rozha+One&display=swap"
-          rel="stylesheet"
-        />
+        <script dangerouslySetInnerHTML={{ __html: prePaintThemeAndLangScript }} />
         <link rel="icon" href="/vartiq-icon.png" type="image/png" />
         <link rel="shortcut icon" href="/vartiq-icon.png" type="image/png" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

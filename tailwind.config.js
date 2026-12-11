@@ -31,10 +31,10 @@ module.exports = {
         }
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-        serif: ['Noto Serif Devanagari', 'Merriweather', 'Georgia', 'serif'],
-        'hindi-sans': ['Mukta', 'Noto Sans Devanagari', 'sans-serif'],
-        'hindi-serif': ['Noto Serif Devanagari', 'serif'],
+        sans: ['var(--font-inter)', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        serif: ['var(--font-noto-serif-devanagari)', 'var(--font-merriweather)', 'Noto Serif Devanagari', 'Merriweather', 'Georgia', 'serif'],
+        'hindi-sans': ['var(--font-mukta)', 'var(--font-noto-sans-devanagari)', 'Mukta', 'Noto Sans Devanagari', 'sans-serif'],
+        'hindi-serif': ['var(--font-noto-serif-devanagari)', 'Noto Serif Devanagari', 'serif'],
       },
       lineHeight: {
         'hindi-relaxed': '1.75',

@@ -28,6 +28,63 @@ const getArticle = cache(async (idOrSlug: string): Promise<ArticleData | null> =
   }
 });
 
+const getRelatedArticles = cache(async (category: string | undefined, excludeId: string, excludeSlug: string) => {
+  try {
+    const qs = category ? `?category=${encodeURIComponent(category.toLowerCase())}&limit=6` : '?limit=6';
+    const res = await fetch(`${API_BASE_URL}/articles${qs}`, {
+      next: { revalidate: 60 },
+    });
+    if (!res.ok) return [];
+    const json = await res.json();
+    const list: ArticleData[] = json?.data?.articles || [];
+    return list
+      .filter((a) => a.id !== excludeId && a.slug !== excludeSlug)
+      .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
+      .slice(0, 3)
+      .map((a) => ({
+        id: a.slug || a.id,
+        title: a.title,
+        category: a.category,
+        imageUrl: a.featuredImage || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=600',
+        publishedAt: a.publishedAt,
+      }));
+  } catch {
+    return [];
+  }
+});
+
+const getTopNewsSidebar = cache(async () => {
+  try {
+    const res = await fetch(`${API_BASE_URL}/articles?isTrending=true&limit=5`, {
+      next: { revalidate: 60 },
+    });
+    if (res.ok) {
+      const json = await res.json();
+      const list: ArticleData[] = json?.data?.articles || [];
+      if (list.length > 0) {
+        return list.slice(0, 5).map((a) => ({
+          id: a.slug || a.id,
+          title: a.title,
+          category: a.category,
+        }));
+      }
+    }
+    const recentRes = await fetch(`${API_BASE_URL}/articles?limit=5&sortBy=publishedAt&sortOrder=desc`, {
+      next: { revalidate: 60 },
+    });
+    if (!recentRes.ok) return [];
+    const recentJson = await recentRes.json();
+    const recentList: ArticleData[] = recentJson?.data?.articles || [];
+    return recentList.slice(0, 5).map((a) => ({
+      id: a.slug || a.id,
+      title: a.title,
+      category: a.category,
+    }));
+  } catch {
+    return [];
+  }
+});
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
   const article = await getArticle(id);
@@ -100,6 +157,13 @@ export default async function ArticlePage({ params }: PageProps) {
     return <NotFound />;
   }
 
+  const [relatedRes, topNewsRes] = await Promise.allSettled([
+    getRelatedArticles(article.category, article.id, article.slug),
+    getTopNewsSidebar(),
+  ]);
+  const initialRelated = relatedRes.status === 'fulfilled' ? relatedRes.value : [];
+  const initialTopNews = topNewsRes.status === 'fulfilled' ? topNewsRes.value : [];
+
   const canonicalUrl = getArticleCanonicalUrl(article);
   const cleanTitle = stripHtml(article.metaTitle || article.title);
   const cleanDesc =
@@ -148,7 +212,11 @@ export default async function ArticlePage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd }}
       />
-      <ArticleClientView initialArticle={article} />
+      <ArticleClientView
+        initialArticle={article}
+        initialRelated={initialRelated}
+        initialTopNews={initialTopNews}
+      />
     </>
   );
 }
